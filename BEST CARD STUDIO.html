@@ -1,0 +1,2487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Studio — CR80 template designer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{
+  --bg:#0d1116; --stage:#090c10; --chrome:#161c24; --chrome2:#1d242e; --raise:#252e3a;
+  --line:#2a3441; --line2:#3a4757;
+  --text:#e6ecf3; --muted:#93a1b1; --dim:#68747f;
+  --cyan:#3fc9e8; --cyan-d:#17627a; --mark:#f0508c; --ok:#5fd39b; --warn:#ffb454;
+  --mono: ui-monospace,"SF Mono","Cascadia Mono","Segoe UI Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --r:4px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--sans);overflow:hidden}
+button,input,select,textarea{font-family:inherit;font-size:12px;color:var(--text)}
+button{cursor:pointer}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#2c3745;border-radius:6px;border:2px solid var(--chrome)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- shell ---------- */
+#app{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--chrome);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:8px;padding-right:12px;margin-right:2px;border-right:1px solid var(--line)}
+.brand b{font:600 14px/1 var(--sans);letter-spacing:.02em}
+.brand span{font:10px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--cyan)}
+.dims{font:11px/1 var(--mono);color:var(--cyan);letter-spacing:.06em;padding:5px 8px;background:#0e1a20;border:1px solid var(--cyan-d);border-radius:var(--r)}
+.spacer{flex:1}
+
+main{display:grid;grid-template-columns:var(--railL,230px) 7px 1fr 7px var(--railR,300px);min-height:0}
+.rail{background:var(--chrome);overflow-y:auto;padding:12px;min-width:0}
+.gutter{background:var(--chrome);cursor:col-resize;position:relative;border-left:1px solid var(--line);border-right:1px solid var(--line);touch-action:none}
+.gutter::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:3px;height:34px;border-radius:3px;background:var(--line2);transition:.12s background,.12s height}
+.gutter:hover::after{background:var(--cyan);height:60px}
+.gutter.act::after{background:var(--cyan);height:100%;border-radius:0}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing .gutter::after{background:var(--cyan)}
+.lbl{font:10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
+.sect{margin-bottom:18px}
+.sect:last-child{margin-bottom:4px}
+
+/* ---------- controls ---------- */
+.btn{background:var(--chrome2);border:1px solid var(--line2);border-radius:var(--r);padding:6px 10px;color:var(--text);transition:.12s background,.12s border-color}
+.btn:hover{background:var(--raise);border-color:#4a5a6d}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:var(--cyan);border-color:var(--cyan);color:#04161c;font-weight:600}
+.btn.pri:hover{background:#5ad6f2}
+.btn.sm{padding:4px 7px;font-size:11px}
+.btn.gh{background:transparent}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.seg{display:flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.seg button{flex:1;background:var(--chrome2);border:0;border-right:1px solid var(--line2);padding:5px 0;color:var(--muted)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--cyan-d);color:#eafaff}
+input[type=text],input[type=number],select,textarea{width:100%;background:#0f141a;border:1px solid var(--line2);border-radius:var(--r);padding:5px 7px}
+input[type=number]{font-family:var(--mono);letter-spacing:.02em}
+textarea{resize:vertical;min-height:56px;font-family:var(--mono);line-height:1.4}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--cyan);outline-offset:-1px;border-color:transparent}
+input[type=color]{width:100%;height:26px;padding:1px;background:#0f141a;border:1px solid var(--line2);border-radius:var(--r)}
+label.chk{display:flex;align-items:center;gap:7px;color:var(--muted);padding:3px 0;cursor:pointer}
+input[type=checkbox]{accent-color:var(--cyan);width:14px;height:14px}
+.row{display:grid;gap:8px;margin-bottom:8px}
+.row.c2{grid-template-columns:1fr 1fr}
+.row.c3{grid-template-columns:1fr 1fr 1fr}
+.f>span{display:block;font:10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+/* ---------- add palette ---------- */
+.add{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.add button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:9px;background:var(--chrome2);border:1px solid var(--line2);border-radius:var(--r);color:var(--text)}
+.add button:hover{border-color:var(--cyan);background:var(--raise)}
+.add svg{width:16px;height:16px;stroke:var(--cyan);fill:none;stroke-width:1.4}
+.add b{font-weight:500;font-size:11.5px}
+
+/* ---------- layers ---------- */
+.layers{display:flex;flex-direction:column;gap:3px}
+.layer{display:flex;align-items:center;gap:7px;padding:5px 6px;border:1px solid transparent;border-radius:var(--r);background:var(--chrome2);cursor:pointer}
+.layer:hover{border-color:var(--line2)}
+.layer[data-sel="1"]{border-color:var(--cyan);background:#10222a}
+.layer .tag{font:9px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);background:#0f1b21;border:1px solid var(--cyan-d);border-radius:2px;padding:3px 4px}
+.layer .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--muted)}
+.layer[data-sel="1"] .nm{color:var(--text)}
+.layer .mv{background:none;border:0;color:var(--dim);padding:2px 3px;line-height:1}
+.layer .mv:hover{color:var(--cyan)}
+.empty{color:var(--dim);font-size:11.5px;padding:10px;border:1px dashed var(--line2);border-radius:var(--r);text-align:center}
+
+/* ---------- stage ---------- */
+.stagewrap{background:var(--stage);overflow:auto;position:relative;display:flex;align-items:center;justify-content:center;padding:60px}
+.stagewrap::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);
+  background-size:38px 38px}
+.cardhost{position:relative;flex:0 0 auto}
+.card{position:relative;background:#fff;overflow:hidden;box-shadow:0 18px 50px -18px #000,0 0 0 1px #ffffff1f}
+.regmark{position:absolute;pointer-events:none}
+.regmark i{position:absolute;background:var(--mark);opacity:.75}
+.safe{position:absolute;pointer-events:none;border:1px dashed var(--cyan);opacity:.42}
+.el{position:absolute;overflow:hidden}
+.el[data-sel="1"]{outline:1.5px solid var(--cyan);outline-offset:0}
+.card.edit .el{cursor:move}
+.card.edit .el:hover{outline:1px solid #3fc9e880}
+.el.over::after{content:"";position:absolute;right:0;bottom:0;width:0;height:0;border:5px solid transparent;border-right-color:var(--warn);border-bottom-color:var(--warn)}
+.txt{width:100%;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.txt[contenteditable="true"]{outline:2px solid var(--cyan);cursor:text}
+.hnd{position:absolute;width:9px;height:9px;background:var(--cyan);border:1px solid #04161c;border-radius:1px;z-index:9}
+.tdiv{position:absolute;z-index:11;background:transparent;transition:background .1s}
+.tdiv.v{cursor:col-resize}
+.tdiv.h{cursor:row-resize}
+.tdiv:hover,.tdiv.act{background:var(--mark)}
+.gline{position:absolute;background:var(--mark);z-index:8;pointer-events:none}
+.hud{position:fixed;z-index:60;background:#0b1015ee;border:1px solid var(--cyan-d);border-radius:var(--r);padding:5px 8px;font:11px/1.5 var(--mono);color:var(--cyan);pointer-events:none;white-space:pre}
+.tbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.tbl td{overflow:hidden;vertical-align:middle}
+
+/* ---------- footer ---------- */
+.foot{display:flex;align-items:center;gap:14px;padding:6px 12px;background:var(--chrome);border-top:1px solid var(--line);font:11px/1 var(--mono);color:var(--dim);letter-spacing:.04em;flex-wrap:wrap}
+.foot b{color:var(--muted);font-weight:400}
+
+/* ---------- dialog ---------- */
+dialog{border:1px solid var(--line2);background:var(--chrome);color:var(--text);border-radius:6px;padding:0;width:min(880px,95vw);max-height:90vh}
+/* cell colour painting */
+.pal{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px}
+.pal button{width:22px;height:22px;padding:0;border-radius:3px;border:1px solid var(--line2);flex:0 0 auto}
+.pal button:hover{transform:scale(1.12)}
+.pal button.on{outline:2px solid var(--cyan);outline-offset:1px}
+.pal .clr{background:repeating-linear-gradient(45deg,#2b3542 0 3px,#151b22 3px 6px);color:var(--muted);font-size:12px;line-height:1}
+.pal input[type=color]{width:28px;height:22px;padding:1px;flex:0 0 auto}
+.colmx{display:grid;gap:3px;margin-bottom:8px}
+.colmx button{padding:0 3px;min-height:28px;border-radius:var(--r);border:1px solid var(--line2);
+  font-size:9px;line-height:1.15;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.colmx button:hover{outline:1px solid var(--cyan);outline-offset:-1px}
+.colmx .hd{background:transparent;border:1px dashed var(--line2);color:var(--dim);min-height:22px;font:9px/1 var(--mono)}
+.colmx .hd:hover{border-style:solid;border-color:var(--cyan);color:var(--cyan)}
+
+/* per-cell text direction matrix */
+.dirmx{display:grid;gap:3px;margin-bottom:8px}
+.dirmx button{padding:0;border-radius:var(--r);background:var(--chrome2);border:1px solid var(--line2);color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:32px;overflow:hidden}
+.dirmx button:hover{border-color:var(--cyan);background:var(--raise)}
+.dirmx button .ar{font-size:13px;line-height:1}
+.dirmx button .ar.stk{font-size:8px;line-height:1;letter-spacing:0;writing-mode:vertical-lr;text-orientation:upright;font-weight:700}
+.dirmx button .cap{font-size:9px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px;opacity:.6}
+.dirmx button[data-d="up"],.dirmx button[data-d="down"]{border-color:var(--cyan);background:#10222a;color:var(--cyan)}
+.dirmx button[data-d="up"] .cap,.dirmx button[data-d="down"] .cap{opacity:.85}
+.dirmx .hd{background:transparent;border:1px dashed var(--line2);color:var(--dim);min-height:22px;font:9px/1 var(--mono);letter-spacing:.08em}
+.dirmx .hd:hover{border-style:solid;border-color:var(--cyan);color:var(--cyan)}
+
+/* label position picker */
+#picker{position:relative;background:#0b0f14;border:1px solid var(--line2);border-radius:3px;margin:0 auto 4px;box-shadow:inset 0 0 22px #0008}
+#picker button{position:absolute;padding:0;border-radius:2px;font:9px/1.25 var(--mono);letter-spacing:.04em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:.1s}
+#picker button .k{font-size:8px;opacity:.75}
+#picker button[data-on="0"]{background:#12181f;border:1px dashed #38434f;color:#54616e}
+#picker button[data-on="0"]:hover{border-color:#5b6a79;color:#8494a1}
+#picker button[data-on="1"]{background:#123845;border:1px solid var(--cyan);color:#d6f6ff}
+#picker button[data-on="1"]:hover{background:#164554}
+.pickbar{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
+.adv{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.adv .row{margin-bottom:6px}
+dialog::backdrop{background:#000a}
+.dlg-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dlg-h h2{margin:0;font-size:15px;font-weight:600}
+.dlg-b{padding:18px;overflow:auto;max-height:62vh}
+.dlg-f{display:flex;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid var(--line);background:var(--chrome2)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.note{color:var(--dim);font-size:11px;line-height:1.5;margin:6px 0 0}
+.out{margin-top:14px;padding:12px;border:1px solid var(--cyan-d);background:#0d1a20;border-radius:var(--r);display:none}
+.out.on{display:block}
+.out a{color:var(--cyan);font-family:var(--mono);font-size:12px;margin-right:14px}
+kbd{font:10px/1 var(--mono);background:var(--chrome2);border:1px solid var(--line2);border-bottom-width:2px;border-radius:3px;padding:2px 4px;color:var(--muted)}
+details summary{cursor:pointer;color:var(--muted);font:10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details[open] summary{margin-bottom:8px}
+.sc{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:11px;color:var(--dim);align-items:center}
+
+/* ---------- print ---------- */
+#sheet{display:none}
+@media print{
+  body{overflow:visible;background:#fff}
+  #app{display:none}
+  #sheet{display:block}
+  .page{page-break-after:always;position:relative;overflow:hidden}
+  .page:last-child{page-break-after:auto}
+  .card{box-shadow:none!important}
+}
+@media (max-width:1080px){
+  main{grid-template-columns:1fr;overflow-y:auto}
+  .rail{border:0;border-top:1px solid var(--line)}
+  .gutter{display:none}
+  .stagewrap{min-height:56vh;padding:24px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="bar">
+    <div class="brand"><b>Card Studio</b><span>CR80</span></div>
+    <select id="preset" style="width:210px"></select>
+    <div class="seg" style="width:150px" id="orient">
+      <button data-o="landscape" aria-pressed="true">Landscape</button>
+      <button data-o="portrait" aria-pressed="false">Portrait</button>
+    </div>
+    <div class="seg" style="width:130px" id="sideSeg">
+      <button data-s="front" aria-pressed="true">Front</button>
+      <button data-s="back" aria-pressed="false">Back</button>
+    </div>
+    <div class="dims" id="dims">85.60 × 53.98 mm</div>
+    <div class="spacer"></div>
+    <button class="btn" id="btnOpen">Open</button>
+    <button class="btn" id="btnSave">Save file</button>
+    <button class="btn" id="btnPrint">Print sheet</button>
+    <button class="btn pri" id="btnExport">Export PDF</button>
+  </header>
+
+  <main>
+    <aside class="rail" id="railL">
+      <div class="sect">
+        <p class="lbl">Add to card</p>
+        <div class="add">
+          <button data-add="text"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></svg><b>Text</b></button>
+          <button data-add="table"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 15h18M10 5v14"/></svg><b>Table</b></button>
+          <button data-add="image"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="9" cy="9.5" r="1.4"/></svg><b>Image</b></button>
+          <button data-add="qr"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM19 19h2v2h-2"/></svg><b>QR code</b></button>
+          <button data-add="rect"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/></svg><b>Box / rule</b></button>
+          <button data-add="line"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg><b>Divider</b></button>
+        </div>
+        <input type="file" id="imgFile" accept="image/*" hidden>
+        <input type="file" id="jsonFile" accept="application/json,.json" hidden>
+      </div>
+
+      <div class="sect">
+        <p class="lbl">Layers — top of list prints on top</p>
+        <div class="layers" id="layers"></div>
+      </div>
+
+      <div class="sect">
+        <p class="lbl">Card</p>
+        <div class="row c2">
+          <div class="f"><span>Width mm</span><input type="number" id="cw" step="0.1" min="20" max="300"></div>
+          <div class="f"><span>Height mm</span><input type="number" id="ch" step="0.1" min="20" max="300"></div>
+        </div>
+        <div class="row c2">
+          <div class="f"><span>Corner mm</span><input type="number" id="cr" step="0.1" min="0" max="20"></div>
+          <div class="f"><span>Safe mm</span><input type="number" id="cs" step="0.5" min="0" max="15"></div>
+        </div>
+        <div class="row"><div class="f"><span>Background</span><input type="color" id="cbg"></div></div>
+        <label class="chk"><input type="checkbox" id="showSafe" checked> Show safe area</label>
+        <label class="chk"><input type="checkbox" id="showMarks" checked> Show corner marks</label>
+        <label class="chk"><input type="checkbox" id="snapOn" checked> Snap to 0.5 mm + edges</label>
+      </div>
+
+      <div class="sect">
+        <details>
+          <summary>Keyboard</summary>
+          <div class="sc">
+            <kbd>Double-click</kbd><span>edit text in place</span>
+            <kbd>Arrows</kbd><span>nudge 1 mm</span>
+            <kbd>Shift + Arrows</kbd><span>nudge 0.2 mm</span>
+            <kbd>Ctrl D</kbd><span>duplicate</span>
+            <kbd>Ctrl Z / Y</kbd><span>undo / redo</span>
+            <kbd>Delete</kbd><span>remove element</span>
+            <kbd>Alt drag</kbd><span>ignore snapping</span>
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <div class="gutter" id="gutL" title="Drag to resize · double-click to reset"></div>
+
+    <div class="stagewrap" id="stagewrap">
+      <div class="cardhost" id="cardhost"></div>
+    </div>
+
+    <div class="gutter" id="gutR" title="Drag to resize · double-click to reset"></div>
+
+    <aside class="rail right" id="insp"></aside>
+  </main>
+
+  <footer class="foot">
+    <span>Zoom</span>
+    <input type="range" id="zoom" min="1" max="8" step="0.1" value="3" style="width:130px;accent-color:var(--cyan)">
+    <b id="zoomv">300%</b>
+    <button class="btn sm gh" id="btnFit">Fit</button>
+    <span class="spacer" style="flex:1"></span>
+    <b id="status">Ready</b>
+  </footer>
+</div>
+
+<div id="sheet"></div>
+
+<!-- ================= EXPORT DIALOG ================= -->
+<dialog id="dlg">
+  <div class="dlg-h">
+    <h2>Export PDF</h2>
+    <button class="btn sm gh" id="dlgX">Close</button>
+  </div>
+  <div class="dlg-b">
+    <div class="seg" id="oMode" style="max-width:360px;margin-bottom:16px">
+      <button data-m="grid" aria-pressed="true">Plain sheet grid</button>
+      <button data-m="label" aria-pressed="false">Avery label sheet</button>
+    </div>
+    <div class="cols">
+      <div>
+        <!-- ===== plain sheet pane (unchanged behaviour) ===== -->
+        <div id="paneGrid">
+          <p class="lbl">Sheet</p>
+          <div class="row"><div class="f"><span>Paper</span><select id="oSheet"></select></div></div>
+          <div class="row c2">
+            <div class="f"><span>Margin mm</span><input type="number" id="oMargin" value="10" step="1" min="0" max="40"></div>
+            <div class="f"><span>Gap mm</span><input type="number" id="oGap" value="4" step="0.5" min="0" max="30"></div>
+          </div>
+        </div>
+
+        <!-- ===== avery label pane ===== -->
+        <div id="paneLabel" hidden>
+          <p class="lbl">Label sheet</p>
+          <div class="row"><div class="f"><span>Product</span><select id="oLabel"></select></div></div>
+          <div class="row c3">
+            <div class="f"><span>Inset mm</span><input type="number" id="oInner" value="3" step="0.5" min="0" max="30"></div>
+            <div class="f"><span>Gap mm</span><input type="number" id="oLGap" value="3" step="0.5" min="0" max="30"></div>
+            <div class="f"><span>Pack</span><select id="oPack">
+              <option value="auto">Auto</option>
+              <option value="norot">No rotation</option>
+            </select></div>
+          </div>
+          <p class="lbl" style="margin-top:14px">Labels still on the sheet — click to toggle</p>
+          <div id="picker"></div>
+          <div class="pickbar">
+            <button class="btn sm gh" id="pickAll">All four</button>
+            <button class="btn sm gh" id="pickNone">None</button>
+          </div>
+          <label class="chk"><input type="checkbox" id="oOutline"> Draw label edges (test print only)</label>
+          <div class="adv">
+            <details>
+              <summary>Nudge for printer drift</summary>
+              <div class="row c2">
+                <div class="f"><span>Shift X mm</span><input type="number" id="oCalX" value="0" step="0.25" min="-15" max="15"></div>
+                <div class="f"><span>Shift Y mm</span><input type="number" id="oCalY" value="0" step="0.25" min="-15" max="15"></div>
+              </div>
+              <button class="btn sm" style="width:100%" id="btnAlign">Print alignment test on plain paper</button>
+              <p class="note">Print the test, hold it over a real label sheet against a window, then shift X/Y until the outlines sit on the labels.</p>
+            </details>
+            <details style="margin-top:8px">
+              <summary>Label geometry</summary>
+              <div class="row c3">
+                <div class="f"><span>Cols</span><input type="number" id="L_cols" step="1" min="1" max="12"></div>
+                <div class="f"><span>Rows</span><input type="number" id="L_rows" step="1" min="1" max="20"></div>
+                <div class="f"><span>Paper W</span><input type="number" id="L_pw" step="0.1"></div>
+              </div>
+              <div class="row c3">
+                <div class="f"><span>Label W</span><input type="number" id="L_lw" step="0.1"></div>
+                <div class="f"><span>Label H</span><input type="number" id="L_lh" step="0.1"></div>
+                <div class="f"><span>Paper H</span><input type="number" id="L_ph" step="0.1"></div>
+              </div>
+              <div class="row c2">
+                <div class="f"><span>Left margin</span><input type="number" id="L_mx" step="0.1"></div>
+                <div class="f"><span>Top margin</span><input type="number" id="L_my" step="0.1"></div>
+              </div>
+              <div class="row c2">
+                <div class="f"><span>Pitch X</span><input type="number" id="L_px" step="0.1"></div>
+                <div class="f"><span>Pitch Y</span><input type="number" id="L_py" step="0.1"></div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:14px"><div class="f"><span>Cut guides</span><select id="oMarks">
+          <option value="crop">Corner crop marks</option>
+          <option value="outline">Hairline outline</option>
+          <option value="none">None</option>
+        </select></div></div>
+        <label class="chk"><input type="checkbox" id="oGray"> Convert everything to greyscale</label>
+        <p class="note" id="fitNote"></p>
+      </div>
+      <div>
+        <p class="lbl">Cards</p>
+        <div class="row c2">
+          <div class="f"><span>Copies</span><input type="number" id="oCopies" value="8" min="1" max="500" step="1"></div>
+          <div class="f"><span>Sides</span><select id="oSides">
+            <option value="front">Front only</option>
+            <option value="back">Back only</option>
+            <option value="both">Front and back</option>
+          </select></div>
+        </div>
+        <label class="chk"><input type="checkbox" id="oFill" checked> Fill every slot</label>
+        <label class="chk" id="mirrorWrap"><input type="checkbox" id="oMirror" checked> Mirror back columns for duplex (long-edge flip)</label>
+        <p class="lbl" style="margin-top:16px">Merge data — optional</p>
+        <label class="chk"><input type="checkbox" id="oMerge"> One card per row of CSV below</label>
+        <textarea id="oCsv" placeholder="Name,Role,ID&#10;E. Pennell,Intern,MN-4471&#10;C. Pennell,RN,MN-2210"></textarea>
+        <p class="note">Put <code>{{Name}}</code> in any text, table cell or QR value and it is replaced per row.</p>
+      </div>
+    </div>
+    <div class="out" id="out"></div>
+  </div>
+  <div class="dlg-f">
+    <button class="btn pri" id="doExport">Build PDF</button>
+    <span class="spacer" style="flex:1"></span>
+    <span class="note" id="dlgMsg"></span>
+  </div>
+</dialog>
+
+<script>
+(function(){
+'use strict';
+/* ============================ constants ============================ */
+var MM = 96/25.4;              /* css px per mm at 100% */
+var PT = 25.4/72;              /* mm per point */
+var $ = function(s){return document.querySelector(s);};
+
+var PRESETS = [
+  {id:'cr80',  n:'CR80 · ID / credit card', w:85.6, h:53.98, r:3.18},
+  {id:'cr79',  n:'CR79 · adhesive card',    w:83.9, h:51,    r:3.18},
+  {id:'cr100', n:'CR100 · oversize badge',  w:98.5, h:67,    r:3.18},
+  {id:'bcau',  n:'Business card AU/EU',     w:85,   h:55,    r:0},
+  {id:'bcus',  n:'Business card US',        w:88.9, h:50.8,  r:0},
+  {id:'pocket',n:'Pocket reference 90×60',  w:90,   h:60,    r:2},
+  {id:'custom',n:'Custom size',             w:85.6, h:53.98, r:3.18}
+];
+var SHEETS = [
+  {id:'a4',     n:'A4 210 × 297',        w:210,   h:297},
+  {id:'a4l',    n:'A4 landscape',        w:297,   h:210},
+  {id:'letter', n:'Letter 8.5 × 11 in',  w:215.9, h:279.4},
+  {id:'a5',     n:'A5 148 × 210',        w:148,   h:210},
+  {id:'exact',  n:'One card per page',   w:0,     h:0}
+];
+/* Label sheets. mx/my = margin to first label, px/py = pitch (label + gap).
+   L7169 is exact: 2x99.1=198.2 in 210 -> 5.9 side; 2x139=278 in 297 -> 9.5 top. */
+var LABELS = [
+  {id:'l7169', n:'Avery L7169 · 4 up · 99.1 × 139',  pw:210,ph:297, cols:2,rows:2, lw:99.1, lh:139,  mx:5.9, my:9.5,   px:99.1, py:139},
+  {id:'l7168', n:'Avery L7168 · 2 up · 199.6 × 143.5',pw:210,ph:297, cols:1,rows:2, lw:199.6,lh:143.5,mx:5.2, my:5,     px:199.6,py:143.5},
+  {id:'l7165', n:'Avery L7165 · 8 up · 99.1 × 67.7', pw:210,ph:297, cols:2,rows:4, lw:99.1, lh:67.7, mx:5.9, my:13.1,  px:99.1, py:67.7},
+  {id:'l7163', n:'Avery L7163 · 14 up · 99.1 × 38.1',pw:210,ph:297, cols:2,rows:7, lw:99.1, lh:38.1, mx:5.9, my:15.15, px:99.1, py:38.1},
+  {id:'l7160', n:'Avery L7160 · 21 up · 63.5 × 38.1',pw:210,ph:297, cols:3,rows:7, lw:63.5, lh:38.1, mx:7.2, my:15.15, px:66.04,py:38.1},
+  {id:'lcust', n:'Custom label grid',                pw:210,ph:297, cols:2,rows:2, lw:99.1, lh:139,  mx:5.9, my:9.5,   px:99.1, py:139}
+];
+var LKEYS = ['cols','rows','lw','lh','mx','my','px','py','pw','ph'];
+
+var FONTS = [
+  {v:'helvetica', n:'Helvetica / Arial', css:'Helvetica,Arial,sans-serif'},
+  {v:'times',     n:'Times',             css:'"Times New Roman",Times,serif'},
+  {v:'courier',   n:'Courier',           css:'"Courier New",Courier,monospace'}
+];
+
+/* ============================ state ============================ */
+var S = {
+  doc: blankDoc(),
+  side:'front', sel:null, zoom:3,
+  safe:true, marks:true, snap:true,
+  undo:[], redo:[], dirty:false
+};
+
+function blankDoc(){
+  return {
+    v:1,
+    card:{preset:'cr80', w:85.6, h:53.98, r:3.18, safe:3, orient:'landscape'},
+    front:{bg:'#ffffff', els:[]},
+    back:{bg:'#ffffff', els:[]}
+  };
+}
+function side(){ return S.doc[S.side]; }
+function els(){ return side().els; }
+function uid(){ return 'e'+Math.random().toString(36).slice(2,9); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function r2(v){ return Math.round(v*100)/100; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+/* ============================ element factories ============================ */
+function mk(type){
+  var W = S.doc.card.w, H = S.doc.card.h, m = S.doc.card.safe;
+  var base = {id:uid(), type:type, x:m, y:m, w:Math.min(45,W-2*m), h:10};
+  if(type==='text') return Object.assign(base,{
+    text:'Text', font:'helvetica', size:10, bold:false, italic:false,
+    color:'#111111', align:'left', valign:'top', lh:1.25});
+  if(type==='table') return Object.assign(base,{
+    h:18, w:Math.min(60,W-2*m),
+    rows:[['Field','Value'],['Name','—'],['Number','—']],
+    colW:[22.8,37.2], rowH:[5,6.5,6.5], size:7.5, head:true, headBg:'#e9edf1', headBold:true, autoInk:true,
+    color:'#111111', pad:1.1, bw:0.2, bc:'#8b98a5', zebra:false, align:'left'});
+  if(type==='image') return Object.assign(base,{
+    w:24, h:30, src:null, fit:'cover', radius:0, gray:false, name:''});
+  if(type==='qr') return Object.assign(base,{
+    w:18, h:18, data:'https://', color:'#000000', bg:'#ffffff', quiet:1, ec:'M'});
+  if(type==='rect') return Object.assign(base,{
+    h:8, fill:'#12303c', stroke:'#000000', hasFill:true, hasStroke:false, sw:0.25, radius:1});
+  if(type==='line') return Object.assign(base,{
+    h:0.4, w:Math.min(60,W-2*m), fill:'#333333', hasFill:true, hasStroke:false, stroke:'#000', sw:0, radius:0});
+  return base;
+}
+function typeLabel(t){ return {text:'TXT',table:'TBL',image:'IMG',qr:'QR',rect:'BOX',line:'RUL'}[t]||t; }
+function elName(e){
+  if(e.type==='text') return (e.text||'').split('\n')[0].slice(0,26)||'Empty text';
+  if(e.type==='table') return e.rows.length+'×'+(e.rows[0]?e.rows[0].length:0)+' table';
+  if(e.type==='image') return e.name||(e.src?'Image':'Empty image');
+  if(e.type==='qr') return (e.data||'').slice(0,26)||'QR code';
+  if(e.type==='line') return 'Divider';
+  return 'Box';
+}
+
+/* ============================ history ============================ */
+function snap(){
+  S.undo.push(JSON.stringify(S.doc));
+  if(S.undo.length>60) S.undo.shift();
+  S.redo.length = 0; S.dirty = true; save();
+}
+function undo(){
+  if(!S.undo.length) return;
+  S.redo.push(JSON.stringify(S.doc));
+  S.doc = JSON.parse(S.undo.pop());
+  S.sel = null; drawAll(); status('Undone');
+}
+function redo(){
+  if(!S.redo.length) return;
+  S.undo.push(JSON.stringify(S.doc));
+  S.doc = JSON.parse(S.redo.pop());
+  S.sel = null; drawAll(); status('Redone');
+}
+
+/* ============================ storage ============================ */
+var saveT = null;
+function save(){
+  clearTimeout(saveT);
+  saveT = setTimeout(function(){
+    try{
+      if(window.storage && window.storage.set){
+        var s = JSON.stringify(S.doc);
+        if(s.length < 4000000) window.storage.set('cardstudio:doc', s);
+      }
+    }catch(e){}
+  }, 700);
+}
+function restore(){
+  try{
+    if(window.storage && window.storage.get){
+      window.storage.get('cardstudio:doc').then(function(r){
+        if(r && r.value){
+          var d = JSON.parse(r.value);
+          if(d && d.card){ S.doc = d; drawAll(); status('Restored last session'); }
+        }
+      }).catch(function(){});
+    }
+  }catch(e){}
+}
+
+/* ============================ helpers ============================ */
+function hex2rgb(h){
+  h = (h||'#000').replace('#','');
+  if(h.length===3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var n = parseInt(h,16);
+  return [(n>>16)&255,(n>>8)&255,n&255];
+}
+function grayHex(h){
+  var c = hex2rgb(h), g = Math.round(0.299*c[0]+0.587*c[1]+0.114*c[2]);
+  return '#'+[g,g,g].map(function(v){return ('0'+v.toString(16)).slice(-2);}).join('');
+}
+function fontCss(v){
+  for(var i=0;i<FONTS.length;i++) if(FONTS[i].v===v) return FONTS[i].css;
+  return FONTS[0].css;
+}
+function status(t){ $('#status').textContent = t; }
+
+/* ============================ card rendering ============================ */
+/* Builds the card DOM. z = px per mm. Used by editor (live=true) and print sheet. */
+function buildCard(sideKey, z, live){
+  var c = S.doc.card, sd = S.doc[sideKey];
+  var node = document.createElement('div');
+  node.className = 'card' + (live?' edit':'');
+  node.style.width = (c.w*z)+'px';
+  node.style.height = (c.h*z)+'px';
+  node.style.borderRadius = (c.r*z)+'px';
+  node.style.background = sd.bg;
+
+  sd.els.forEach(function(e){ node.appendChild(buildEl(e, z, live)); });
+
+  if(live && S.safe && c.safe>0){
+    var sf = document.createElement('div');
+    sf.className = 'safe';
+    sf.style.cssText = 'left:'+(c.safe*z)+'px;top:'+(c.safe*z)+'px;right:'+(c.safe*z)+'px;bottom:'+(c.safe*z)+'px;border-radius:'+Math.max(0,(c.r-c.safe)*z)+'px';
+    node.appendChild(sf);
+  }
+  return node;
+}
+
+function buildEl(e, z, live){
+  var d = document.createElement('div');
+  d.className = 'el';
+  d.dataset.id = e.id;
+  d.style.left = (e.x*z)+'px';
+  d.style.top = (e.y*z)+'px';
+  d.style.width = (e.w*z)+'px';
+  d.style.height = (e.h*z)+'px';
+  if(live && S.sel===e.id) d.dataset.sel = '1';
+
+  if(e.type==='text'){
+    d.style.display = 'flex';
+    d.style.alignItems = e.valign==='middle'?'center':(e.valign==='bottom'?'flex-end':'flex-start');
+    var t = document.createElement('div');
+    t.className = 'txt';
+    t.textContent = e.text;
+    t.style.fontFamily = fontCss(e.font);
+    t.style.fontSize = (e.size*PT*z)+'px';
+    t.style.lineHeight = e.lh;
+    t.style.fontWeight = e.bold?'700':'400';
+    t.style.fontStyle = e.italic?'italic':'normal';
+    t.style.color = e.color;
+    t.style.textAlign = e.align;
+    d.appendChild(t);
+    if(live) setTimeout(function(){ if(t.scrollHeight > d.clientHeight+1) d.classList.add('over'); },0);
+  }
+  else if(e.type==='table'){
+    d.appendChild(tableNode(e, z));
+  }
+  else if(e.type==='image'){
+    if(e.src){
+      var im = document.createElement('img');
+      im.src = e.src;
+      im.style.cssText = 'width:100%;height:100%;display:block;object-fit:'+(e.fit==='stretch'?'fill':e.fit)+';border-radius:'+(e.radius*z)+'px;'+(e.gray?'filter:grayscale(1);':'');
+      d.appendChild(im);
+    }else{
+      d.style.border = '1px dashed #b9c3cc';
+      d.style.display = 'flex';
+      d.style.alignItems = 'center';
+      d.style.justifyContent = 'center';
+      d.style.color = '#9aa6b0';
+      d.style.font = (3*z)+'px system-ui';
+      d.textContent = 'image';
+    }
+  }
+  else if(e.type==='qr'){
+    var url = qrURL(e, sub(e.data, null));
+    if(url){
+      var q = document.createElement('img');
+      q.src = url;
+      q.style.cssText = 'width:100%;height:100%;display:block;image-rendering:pixelated';
+      d.appendChild(q);
+    }else{
+      d.style.border = '1px dashed #b9c3cc';
+      d.style.background = '#f4f6f8';
+    }
+  }
+  else{ /* rect + line */
+    d.style.background = e.hasFill? e.fill : 'transparent';
+    d.style.borderRadius = (e.radius*z)+'px';
+    if(e.hasStroke && e.sw>0){
+      d.style.border = Math.max(1,e.sw*z)+'px solid '+e.stroke;
+      d.style.boxSizing = 'border-box';
+    }
+  }
+  return d;
+}
+
+/* ---- table geometry ----
+   colW / rowH hold real millimetres. They are kept consistent with the
+   element box: whatever they contain is scaled so the columns sum to e.w
+   and the rows sum to e.h. That makes resizing the box rescale everything
+   proportionally, and lets older templates (which stored relative weights)
+   load unchanged. */
+function fitTo(a, total){
+  var s = 0, i;
+  for(i=0;i<a.length;i++) s += a[i]>0 ? a[i] : 0;
+  if(!(s>0) || !(total>0) || !a.length) return a.map(function(){ return (total||0)/(a.length||1); });
+  return a.map(function(v){ return (v>0?v:0) * total / s; });
+}
+function tableGeom(e){
+  var R = e.rows.length, C = e.rows[0] ? e.rows[0].length : 1;
+  var ws = Array.isArray(e.colW) ? e.colW.slice(0,C) : [];
+  while(ws.length < C) ws.push(e.w/C);
+  var hs = Array.isArray(e.rowH) ? e.rowH.slice(0,R) : [];
+  while(hs.length < R) hs.push(e.h/R);
+  e.colW = fitTo(ws, e.w);
+  e.rowH = fitTo(hs, e.h);
+  return {ws:e.colW, hs:e.rowH};
+}
+function sumOf(a){ var s=0; for(var i=0;i<a.length;i++) s += a[i]; return s; }
+
+/* Per-cell text direction: 'h' horizontal, 'up' reads bottom-to-top,
+   'down' reads top-to-bottom. Self-healing against row/column changes. */
+/* Per-cell text direction:
+     'h'     horizontal
+     'up'    turned, reads bottom-to-top
+     'down'  turned, reads top-to-bottom
+     'stack' letters upright, one per line, reading downward
+   Self-healing against row/column changes. */
+/* ---- per-cell colours ----
+   Empty string means inherit: header shading, zebra, or the table default.
+   Anything else is an explicit hex for that one cell. */
+function cellColors(e){
+  var R = e.rows.length, C = e.rows[0] ? e.rows[0].length : 0;
+  function grid(src){
+    var out = [];
+    for(var r=0;r<R;r++){
+      var row = Array.isArray(src && src[r]) ? src[r] : [];
+      var o = [];
+      for(var c=0;c<C;c++) o.push(typeof row[c]==='string' ? row[c] : '');
+      out.push(o);
+    }
+    return out;
+  }
+  e.cellBg = grid(e.cellBg);
+  e.cellFg = grid(e.cellFg);
+  return {bg:e.cellBg, fg:e.cellFg};
+}
+/* Black or white, whichever stays legible on the given fill. */
+function inkOn(hex){
+  var c = hex2rgb(hex);
+  return (0.299*c[0] + 0.587*c[1] + 0.114*c[2])/255 > 0.58 ? '#000000' : '#ffffff';
+}
+/* Resolve what one cell actually paints with. */
+function cellStyle(e, r, c){
+  var col = cellColors(e), isHead = e.head && r===0;
+  var own = col.bg[r][c];
+  var bg = own || (isHead ? e.headBg : ((e.zebra && r%2===0) ? '#f3f5f7' : ''));
+  var fg = col.fg[r][c] || (own && e.autoInk!==false ? inkOn(own) : e.color);
+  return {bg:bg, fg:fg, head:isHead};
+}
+
+var DIR_VALUES = {up:1, down:1, stack:1};
+var DIR_CYCLE = {h:'up', up:'down', down:'stack', stack:'h'};
+
+function cellDirs(e){
+  var R = e.rows.length, C = e.rows[0] ? e.rows[0].length : 0;
+  var src = Array.isArray(e.cellDir) ? e.cellDir : [];
+  var out = [];
+  for(var r=0;r<R;r++){
+    var row = Array.isArray(src[r]) ? src[r] : [];
+    var o = [];
+    for(var c=0;c<C;c++) o.push(DIR_VALUES[row[c]] ? row[c] : 'h');
+    out.push(o);
+  }
+  e.cellDir = out;
+  return out;
+}
+/* One character per line, so "ALLERGIES" reads down the cell. Spaces are
+   kept as blank lines, which puts a natural gap between stacked words. */
+function stackChars(txt){
+  return String(txt==null?'':txt).split('');
+}
+function anyRotated(e){
+  var d = cellDirs(e);
+  for(var r=0;r<d.length;r++) for(var c=0;c<d[r].length;c++) if(d[r][c]!=='h') return true;
+  return false;
+}
+
+function tableNode(e, z){
+  var t = document.createElement('table');
+  t.className = 'tbl';
+  t.style.height = '100%';
+  var g = tableGeom(e), dirs = cellDirs(e);
+  e.rows.forEach(function(row, ri){
+    var tr = document.createElement('tr');
+    tr.style.height = (g.hs[ri]*z)+'px';
+    row.forEach(function(cell, ci){
+      var td = document.createElement('td');
+      var isHead = e.head && ri===0;
+      var dir = dirs[ri][ci];
+      var st = cellStyle(e, ri, ci);
+      var cw = g.ws[ci]*z, rh = g.hs[ri]*z;
+      td.style.cssText =
+        'width:'+cw+'px;'+
+        'height:'+rh+'px;'+
+        'font-family:'+fontCss(e.font||'helvetica')+';'+
+        'font-size:'+(e.size*PT*z)+'px;'+
+        'line-height:1.15;'+
+        'color:'+st.fg+';'+
+        'border:'+(e.bw>0?Math.max(1,e.bw*z)+'px solid '+e.bc:'0')+';'+
+        (isHead?'font-weight:'+(e.headBold?700:400)+';':'')+
+        (st.bg?'background:'+st.bg+';':'');
+
+      if(dir==='h'){
+        td.textContent = sub(cell, null);
+        td.style.padding = (e.pad*z*0.5)+'px '+(e.pad*z)+'px';
+        td.style.textAlign = e.align||'left';
+      } else if(dir==='stack'){
+        /* one upright character per line, centred, reading downward */
+        td.style.padding = '0';
+        td.style.position = 'relative';
+        var stk = document.createElement('div');
+        stk.style.cssText =
+          'position:absolute;left:0;top:0;right:0;bottom:0;box-sizing:border-box;'+
+          'padding:'+(e.pad*z*0.5)+'px '+(e.pad*z)+'px;'+
+          'display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden';
+        var lhpx = e.size*PT*1.15*z;
+        stackChars(sub(cell, null)).forEach(function(ch){
+          var ln = document.createElement('div');
+          ln.textContent = ch===' ' ? '\u00a0' : ch;
+          ln.style.cssText = 'height:'+lhpx+'px;line-height:'+lhpx+'px;text-align:center;flex:0 0 auto';
+          stk.appendChild(ln);
+        });
+        td.appendChild(stk);
+      } else {
+        /* rotate a local frame of (row height x column width) into the cell */
+        td.style.padding = '0';
+        td.style.position = 'relative';
+        var inner = document.createElement('div');
+        inner.textContent = sub(cell, null);
+        inner.style.cssText =
+          'position:absolute;left:0;top:0;box-sizing:border-box;'+
+          'width:'+rh+'px;height:'+cw+'px;'+
+          'display:flex;align-items:center;overflow:hidden;'+
+          'padding:'+(e.pad*z*0.5)+'px '+(e.pad*z)+'px;'+
+          'text-align:'+(e.align||'left')+';'+
+          'justify-content:'+(e.align==='center'?'center':(e.align==='right'?'flex-end':'flex-start'))+';'+
+          'transform-origin:0 0;'+
+          (dir==='up' ? 'transform:translateY('+rh+'px) rotate(-90deg);'
+                      : 'transform:translateX('+cw+'px) rotate(90deg);');
+        var span = document.createElement('span');
+        span.textContent = sub(cell, null);
+        span.style.cssText = 'display:block;width:100%';
+        inner.textContent = '';
+        inner.appendChild(span);
+        td.appendChild(inner);
+      }
+      tr.appendChild(td);
+    });
+    t.appendChild(tr);
+  });
+  return t;
+}
+
+/* ---- QR ---- */
+var qrCache = {};
+function qrURL(e, data){
+  if(typeof qrcode === 'undefined') return null;
+  var key = [data, e.color, e.bg, e.quiet, e.ec].join('|');
+  if(qrCache[key]) return qrCache[key];
+  try{
+    var q = qrcode(0, e.ec||'M');
+    q.addData(data || ' ');
+    q.make();
+    var n = q.getModuleCount(), quiet = e.quiet||0, cell = 10;
+    var px = (n + quiet*2) * cell;
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = px;
+    var cx = cv.getContext('2d');
+    cx.fillStyle = e.bg; cx.fillRect(0,0,px,px);
+    cx.fillStyle = e.color;
+    for(var r=0;r<n;r++) for(var c=0;c<n;c++)
+      if(q.isDark(r,c)) cx.fillRect((c+quiet)*cell,(r+quiet)*cell,cell,cell);
+    var u = cv.toDataURL('image/png');
+    qrCache[key] = u;
+    return u;
+  }catch(err){ return null; }
+}
+
+/* ---- merge substitution ---- */
+var mergeRow = null;
+function sub(str, row){
+  var r = row || mergeRow;
+  if(!r || !str) return str;
+  return String(str).replace(/\{\{\s*([^}]+?)\s*\}\}/g, function(m,k){
+    var kk = k.toLowerCase();
+    for(var f in r) if(f.toLowerCase()===kk) return r[f];
+    return '';
+  });
+}
+
+/* ============================ editor stage ============================ */
+var host = $('#cardhost');
+function drawStage(){
+  var z = MM*S.zoom, c = S.doc.card;
+  host.innerHTML = '';
+  var card = buildCard(S.side, z, true);
+  host.appendChild(card);
+
+  if(S.marks){
+    var L = 4*S.zoom, off = 3*S.zoom, t = Math.max(1,0.6*S.zoom);
+    [[0,0],[1,0],[0,1],[1,1]].forEach(function(p){
+      var m = document.createElement('div');
+      m.className = 'regmark';
+      m.style.cssText = 'width:'+L+'px;height:'+L+'px;'+
+        (p[0]? 'right:'+(-off-L)+'px;' : 'left:'+(-off-L)+'px;')+
+        (p[1]? 'bottom:'+(-off-L)+'px;' : 'top:'+(-off-L)+'px;');
+      var a = document.createElement('i'), b = document.createElement('i');
+      a.style.cssText = 'height:'+t+'px;width:100%;'+(p[1]?'top:0;':'bottom:0;')+(p[0]?'left:0;':'right:0;');
+      b.style.cssText = 'width:'+t+'px;height:100%;'+(p[0]?'left:0;':'right:0;')+(p[1]?'top:0;':'bottom:0;');
+      m.appendChild(a); m.appendChild(b);
+      host.appendChild(m);
+    });
+  }
+
+  if(S.sel){
+    var e = byId(S.sel);
+    if(e) addHandles(host, e, z);
+  }
+  $('#dims').textContent = c.w.toFixed(2)+' × '+c.h.toFixed(2)+' mm';
+}
+function byId(id){ var a = els(); for(var i=0;i<a.length;i++) if(a[i].id===id) return a[i]; return null; }
+
+function addHandles(parent, e, z){
+  if(e.type==='table') addDividers(parent, e, z);
+  var pts = [['nw',0,0],['n',.5,0],['ne',1,0],['e',1,.5],['se',1,1],['s',.5,1],['sw',0,1],['w',0,.5]];
+  pts.forEach(function(p){
+    var d = document.createElement('div');
+    d.className = 'hnd';
+    d.dataset.h = p[0];
+    d.style.left = ((e.x + e.w*p[1])*z - 4.5)+'px';
+    d.style.top  = ((e.y + e.h*p[2])*z - 4.5)+'px';
+    d.style.cursor = (p[0].length===2? p[0]:p[0]) + '-resize';
+    parent.appendChild(d);
+  });
+}
+
+/* Thin grab strips over each interior gridline of a selected table. */
+function addDividers(parent, e, z){
+  var g = tableGeom(e), cum, i, d;
+  cum = 0;
+  for(i=0;i<g.ws.length-1;i++){
+    cum += g.ws[i];
+    d = document.createElement('div');
+    d.className = 'tdiv v';
+    d.dataset.col = i;
+    d.style.left = ((e.x+cum)*z - 3)+'px';
+    d.style.top = (e.y*z)+'px';
+    d.style.width = '6px';
+    d.style.height = (e.h*z)+'px';
+    parent.appendChild(d);
+  }
+  cum = 0;
+  for(i=0;i<g.hs.length-1;i++){
+    cum += g.hs[i];
+    d = document.createElement('div');
+    d.className = 'tdiv h';
+    d.dataset.row = i;
+    d.style.top = ((e.y+cum)*z - 3)+'px';
+    d.style.left = (e.x*z)+'px';
+    d.style.height = '6px';
+    d.style.width = (e.w*z)+'px';
+    parent.appendChild(d);
+  }
+}
+
+/* ---- pointer interaction ---- */
+var drag = null, hud = null;
+host.addEventListener('pointerdown', function(ev){
+  var z = MM*S.zoom;
+  var divider = ev.target.closest('.tdiv');
+  var handle = ev.target.closest('.hnd');
+  var elNode = ev.target.closest('.el');
+  if(ev.target.getAttribute && ev.target.getAttribute('contenteditable')==='true') return;
+
+  if(divider && S.sel){
+    var et = byId(S.sel); if(!et) return;
+    divider.classList.add('act');
+    drag = {mode: divider.classList.contains('v') ? 'tcol' : 'trow',
+            i: parseInt(divider.classList.contains('v') ? divider.dataset.col : divider.dataset.row, 10),
+            id: et.id, sx: ev.clientX, sy: ev.clientY, o: clone(et)};
+  } else if(handle && S.sel){
+    var e = byId(S.sel); if(!e) return;
+    drag = {mode:'resize', h:handle.dataset.h, id:e.id, sx:ev.clientX, sy:ev.clientY, o:clone(e)};
+  } else if(elNode){
+    var e2 = byId(elNode.dataset.id); if(!e2) return;
+    if(S.sel !== e2.id){ S.sel = e2.id; drawStage(); inspector(); layers(); }
+    drag = {mode:'move', id:e2.id, sx:ev.clientX, sy:ev.clientY, o:clone(e2)};
+  } else {
+    if(S.sel){ S.sel = null; drawStage(); inspector(); layers(); }
+    return;
+  }
+  drag.z = z; drag.moved = false;
+  host.setPointerCapture(ev.pointerId);
+  ev.preventDefault();
+});
+
+window.addEventListener('pointermove', function(ev){
+  if(!drag) return;
+  var dx = (ev.clientX-drag.sx)/drag.z, dy = (ev.clientY-drag.sy)/drag.z;
+  if(!drag.moved && Math.abs(ev.clientX-drag.sx)+Math.abs(ev.clientY-drag.sy) < 3) return;
+  drag.moved = true;
+  var e = byId(drag.id); if(!e) return;
+  var c = S.doc.card, o = drag.o, free = ev.altKey;
+
+  if(drag.mode==='tcol' || drag.mode==='trow'){
+    var isCol = drag.mode==='tcol';
+    var key = isCol ? 'colW' : 'rowH';
+    var src = (drag.o[key] || []).slice();
+    var i = drag.i, delta = isCol ? dx : dy, MIN = 2;
+    if(!src.length || i+1 >= src.length) return;
+    var a = src[i] + delta, b = src[i+1] - delta;
+    if(a < MIN){ b -= (MIN-a); a = MIN; }
+    if(b < MIN){ a -= (MIN-b); b = MIN; }
+    if(!free && S.snap){                       /* land on clean half-millimetres */
+      var tot = a + b, ra = Math.round(a*2)/2;
+      if(ra >= MIN && tot-ra >= MIN){ a = ra; b = tot-ra; }
+    }
+    src[i] = r2(a); src[i+1] = r2(b);
+    e[key] = src;
+    drawStage();
+    showGuides([]);
+    showHud({x:e.x, y:e.y, w:src[i], h:src[i+1]}, ev, isCol?'col':'row', i);
+    return;
+  }
+
+  if(drag.mode==='move'){
+    var nx = o.x+dx, ny = o.y+dy;
+    if(ev.shiftKey){ if(Math.abs(dx)>Math.abs(dy)) ny = o.y; else nx = o.x; }
+    if(!free && S.snap){
+      var r = snapMove(nx, ny, e.w, e.h);
+      nx = r[0]; ny = r[1]; showGuides(r[2]);
+    } else showGuides([]);
+    e.x = r2(clamp(nx, -e.w+2, c.w-2));
+    e.y = r2(clamp(ny, -e.h+2, c.h-2));
+  } else {
+    var h = drag.h, x=o.x, y=o.y, w=o.w, hh=o.h;
+    if(h.indexOf('e')>-1) w = o.w+dx;
+    if(h.indexOf('s')>-1) hh = o.h+dy;
+    if(h.indexOf('w')>-1){ w = o.w-dx; x = o.x+dx; }
+    if(h.indexOf('n')>-1){ hh = o.h-dy; y = o.y+dy; }
+    if(!free && S.snap){ x=Math.round(x*2)/2; y=Math.round(y*2)/2; w=Math.round(w*2)/2; hh=Math.round(hh*2)/2; }
+    e.w = r2(Math.max(2,w)); e.h = r2(Math.max(e.type==='line'?0.2:2,hh));
+    e.x = r2(x); e.y = r2(y);
+  }
+  drawStage(); syncPos(e); showHud(e, ev);
+});
+
+window.addEventListener('pointerup', function(){
+  if(drag && drag.moved){
+    snap(); layers();
+    if(drag.mode==='tcol' || drag.mode==='trow') inspector();
+  }
+  drag = null; showGuides([]); hideHud();
+});
+
+function snapMove(x, y, w, h){
+  /* each candidate is [value for the element edge, where to draw the guide] */
+  var c = S.doc.card, T = 0.6, hits = [];
+  var xs = [[0,0],[c.safe,c.safe],[c.w/2-w/2,c.w/2],[c.w-c.safe-w,c.w-c.safe],[c.w-w,c.w]];
+  var ys = [[0,0],[c.safe,c.safe],[c.h/2-h/2,c.h/2],[c.h-c.safe-h,c.h-c.safe],[c.h-h,c.h]];
+  var best = null;
+  xs.forEach(function(t){ var d = Math.abs(x-t[0]); if(d<T && (!best||d<best.d)) best = {d:d,t:t}; });
+  if(best){ x = best.t[0]; hits.push(['v', best.t[1]]); }
+  else x = Math.round(x*2)/2;
+  best = null;
+  ys.forEach(function(t){ var d = Math.abs(y-t[0]); if(d<T && (!best||d<best.d)) best = {d:d,t:t}; });
+  if(best){ y = best.t[0]; hits.push(['h', best.t[1]]); }
+  else y = Math.round(y*2)/2;
+  return [x, y, hits];
+}
+function showGuides(hits){
+  Array.prototype.forEach.call(host.querySelectorAll('.gline'), function(n){ n.remove(); });
+  if(!hits || !hits.length) return;
+  var z = MM*S.zoom, c = S.doc.card;
+  hits.forEach(function(g){
+    var d = document.createElement('div');
+    d.className = 'gline';
+    if(g[0]==='v') d.style.cssText = 'left:'+(g[1]*z)+'px;top:-10px;width:1px;height:'+(c.h*z+20)+'px';
+    else d.style.cssText = 'top:'+(g[1]*z)+'px;left:-10px;height:1px;width:'+(c.w*z+20)+'px';
+    host.appendChild(d);
+  });
+}
+function showHud(e, ev, kind, i){
+  if(!hud){ hud = document.createElement('div'); hud.className='hud'; document.body.appendChild(hud); }
+  if(kind==='col') hud.textContent = 'Col '+(i+1)+'  '+e.w.toFixed(1)+' mm\nCol '+(i+2)+'  '+e.h.toFixed(1)+' mm';
+  else if(kind==='row') hud.textContent = 'Row '+(i+1)+'  '+e.w.toFixed(1)+' mm\nRow '+(i+2)+'  '+e.h.toFixed(1)+' mm';
+  else hud.textContent = 'X '+e.x.toFixed(1)+'   Y '+e.y.toFixed(1)+'\nW '+e.w.toFixed(1)+'   H '+e.h.toFixed(1);
+  hud.style.left = (ev.clientX+16)+'px';
+  hud.style.top = (ev.clientY+16)+'px';
+}
+function hideHud(){ if(hud){ hud.remove(); hud=null; } }
+
+/* double click to edit text in place */
+host.addEventListener('dblclick', function(ev){
+  var n = ev.target.closest('.el'); if(!n) return;
+  var e = byId(n.dataset.id); if(!e || e.type!=='text') return;
+  var t = n.querySelector('.txt'); if(!t) return;
+  t.setAttribute('contenteditable','true');
+  t.focus();
+  document.getSelection().selectAllChildren(t);
+  t.addEventListener('blur', function(){
+    e.text = t.innerText.replace(/\n$/,'');
+    t.removeAttribute('contenteditable');
+    snap(); drawStage(); inspector(); layers();
+  }, {once:true});
+});
+
+/* ============================ layers ============================ */
+function layers(){
+  var box = $('#layers'), a = els();
+  box.innerHTML = '';
+  if(!a.length){ box.innerHTML = '<div class="empty">Nothing on this side yet. Add text, a table, an image or a QR code.</div>'; return; }
+  for(var i=a.length-1;i>=0;i--){
+    (function(e,i){
+      var d = document.createElement('div');
+      d.className = 'layer';
+      if(S.sel===e.id) d.dataset.sel = '1';
+      d.innerHTML = '<span class="tag">'+typeLabel(e.type)+'</span><span class="nm">'+esc(elName(e))+'</span>';
+      var up = document.createElement('button'); up.className='mv'; up.textContent='↑'; up.title='Move up';
+      var dn = document.createElement('button'); dn.className='mv'; dn.textContent='↓'; dn.title='Move down';
+      var rm = document.createElement('button'); rm.className='mv'; rm.textContent='✕'; rm.title='Delete';
+      up.onclick = function(ev){ ev.stopPropagation(); move(i,+1); };
+      dn.onclick = function(ev){ ev.stopPropagation(); move(i,-1); };
+      rm.onclick = function(ev){ ev.stopPropagation(); del(e.id); };
+      d.appendChild(up); d.appendChild(dn); d.appendChild(rm);
+      d.onclick = function(){ S.sel = e.id; drawStage(); inspector(); layers(); };
+      box.appendChild(d);
+    })(a[i],i);
+  }
+}
+function move(i,dir){
+  var a = els(), j = i+dir;
+  if(j<0 || j>=a.length) return;
+  snap();
+  var t = a[i]; a[i] = a[j]; a[j] = t;
+  drawStage(); layers();
+}
+function del(id){
+  var a = els();
+  for(var i=0;i<a.length;i++) if(a[i].id===id){ snap(); a.splice(i,1); break; }
+  if(S.sel===id) S.sel = null;
+  drawAll();
+}
+function dupe(){
+  var e = byId(S.sel); if(!e) return;
+  snap();
+  var c = clone(e); c.id = uid(); c.x = r2(c.x+3); c.y = r2(c.y+3);
+  els().push(c); S.sel = c.id; drawAll();
+}
+
+/* ============================ inspector ============================ */
+function h(tag, attrs){
+  var n = document.createElement(tag);
+  if(attrs) for(var k in attrs){
+    if(k==='class') n.className = attrs[k];
+    else if(k==='html') n.innerHTML = attrs[k];
+    else if(k==='text') n.textContent = attrs[k];
+    else if(k.slice(0,2)==='on') n[k] = attrs[k];
+    else n.setAttribute(k, attrs[k]);
+  }
+  for(var i=2;i<arguments.length;i++){
+    var c = arguments[i];
+    if(c==null) continue;
+    n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return n;
+}
+function field(label, ctrl){
+  return h('div',{class:'f'}, h('span',{text:label}), ctrl);
+}
+function num(obj,key,opt){
+  opt = opt||{};
+  var i = h('input',{type:'number',step:opt.step||0.5,value:obj[key]});
+  if(opt.min!=null) i.min = opt.min;
+  if(opt.max!=null) i.max = opt.max;
+  i.oninput = function(){ obj[key] = parseFloat(i.value)||0; live(); };
+  i.onchange = function(){ snap(); layers(); };
+  return i;
+}
+function col(obj,key){
+  var i = h('input',{type:'color',value:obj[key]});
+  i.oninput = function(){ obj[key] = i.value; live(); };
+  i.onchange = function(){ snap(); };
+  return i;
+}
+function sel(obj,key,opts){
+  var s = h('select');
+  opts.forEach(function(o){
+    var op = h('option',{value:o[0],text:o[1]});
+    if(obj[key]===o[0]) op.selected = true;
+    s.appendChild(op);
+  });
+  s.onchange = function(){ obj[key] = s.value; snap(); live(); inspector(); };
+  return s;
+}
+function chk(label,obj,key,after){
+  var i = h('input',{type:'checkbox'});
+  i.checked = !!obj[key];
+  i.onchange = function(){ obj[key] = i.checked; snap(); live(); if(after) inspector(); };
+  return h('label',{class:'chk'}, i, label);
+}
+function segment(obj,key,opts){
+  var wrap = h('div',{class:'seg'});
+  opts.forEach(function(o){
+    var b = h('button',{text:o[1]});
+    b.setAttribute('aria-pressed', obj[key]===o[0]?'true':'false');
+    b.onclick = function(){ obj[key] = o[0]; snap(); live(); inspector(); };
+    wrap.appendChild(b);
+  });
+  return wrap;
+}
+function row(cls){
+  var r = h('div',{class:'row'+(cls?' '+cls:'')});
+  for(var i=1;i<arguments.length;i++) if(arguments[i]) r.appendChild(arguments[i]);
+  return r;
+}
+function live(){ drawStage(); save(); }
+function syncPos(e){
+  ['x','y','w','h'].forEach(function(k){
+    var i = document.querySelector('[data-pos="'+k+'"]');
+    if(i && document.activeElement!==i) i.value = e[k];
+  });
+}
+
+function inspector(){
+  var box = $('#insp');
+  box.innerHTML = '';
+  var e = byId(S.sel);
+
+  if(!e){
+    box.appendChild(h('p',{class:'lbl',text:'Side'}));
+    box.appendChild(row('', field('Background of '+S.side, col(side(),'bg'))));
+    box.appendChild(h('p',{class:'note',text:'Select an element on the card, or add one from the left. Everything is positioned in millimetres from the top-left corner, so the PDF prints at exact size.'}));
+    return;
+  }
+
+  box.appendChild(h('p',{class:'lbl',text:typeLabel(e.type)+' — position'}));
+  var xi = num(e,'x',{step:0.5}), yi = num(e,'y',{step:0.5}), wi = num(e,'w',{step:0.5,min:0.2}), hi = num(e,'h',{step:0.5,min:0.2});
+  xi.dataset.pos='x'; yi.dataset.pos='y'; wi.dataset.pos='w'; hi.dataset.pos='h';
+  box.appendChild(row('c2', field('X mm', xi), field('Y mm', yi)));
+  box.appendChild(row('c2', field('W mm', wi), field('H mm', hi)));
+  var tools = h('div',{class:'grid2'},
+    h('button',{class:'btn sm',text:'Centre H',onclick:function(){ snap(); e.x = r2((S.doc.card.w-e.w)/2); live(); inspector(); }}),
+    h('button',{class:'btn sm',text:'Centre V',onclick:function(){ snap(); e.y = r2((S.doc.card.h-e.h)/2); live(); inspector(); }}),
+    h('button',{class:'btn sm',text:'Duplicate',onclick:dupe}),
+    h('button',{class:'btn sm',text:'Delete',onclick:function(){ del(e.id); }})
+  );
+  box.appendChild(tools);
+  box.appendChild(h('div',{style:'height:16px'}));
+
+  if(e.type==='text') textInsp(box,e);
+  if(e.type==='table') tableInsp(box,e);
+  if(e.type==='image') imageInsp(box,e);
+  if(e.type==='qr') qrInsp(box,e);
+  if(e.type==='rect'||e.type==='line') rectInsp(box,e);
+}
+
+function textInsp(box,e){
+  box.appendChild(h('p',{class:'lbl',text:'Text'}));
+  var ta = h('textarea');
+  ta.value = e.text;
+  ta.oninput = function(){ e.text = ta.value; live(); };
+  ta.onchange = function(){ snap(); layers(); };
+  box.appendChild(row('', ta));
+  box.appendChild(row('', field('Typeface', sel(e,'font',FONTS.map(function(f){return [f.v,f.n];})))));
+  box.appendChild(row('c3',
+    field('Size pt', num(e,'size',{step:0.5,min:3,max:72})),
+    field('Line ht', num(e,'lh',{step:0.05,min:0.8,max:3})),
+    field('Colour', col(e,'color'))
+  ));
+  box.appendChild(row('c2',
+    field('Align', segment(e,'align',[['left','L'],['center','C'],['right','R']])),
+    field('Vertical', segment(e,'valign',[['top','T'],['middle','M'],['bottom','B']]))
+  ));
+  box.appendChild(chk('Bold', e,'bold'));
+  box.appendChild(chk('Italic', e,'italic'));
+  box.appendChild(h('p',{class:'note',text:'Double-click the text on the card to edit it in place. The amber corner marker means the text overflows its box.'}));
+}
+
+/* Builds one mm input per column (key 'colW', dim 'w') or per row ('rowH','h').
+   Editing a value resizes the table box to the new total rather than
+   squeezing the neighbours. */
+function sizeFields(e, key, dim){
+  var wrap = h('div',{style:'display:grid;gap:4px;margin-bottom:8px;grid-template-columns:repeat('+Math.min(4,e[key].length)+',1fr)'});
+  e[key].forEach(function(v,i){
+    var n = h('input',{type:'number',value:r2(v),min:1,step:0.5});
+    n.title = (key==='colW'?'Column ':'Row ')+(i+1);
+    n.oninput = function(){
+      var val = parseFloat(n.value);
+      if(!(val>0)) return;
+      e[key][i] = val;
+      e[dim] = r2(sumOf(e[key]));
+      live();
+    };
+    n.onchange = function(){ snap(); inspector(); };
+    wrap.appendChild(n);
+  });
+  return wrap;
+}
+/* Apply a direction to the whole table, one row, or one column. */
+function setDir(e, dir, row, col){
+  var d = cellDirs(e);
+  for(var r=0;r<d.length;r++) for(var c=0;c<d[r].length;c++){
+    if(row!=null && r!==row) continue;
+    if(col!=null && c!==col) continue;
+    d[r][c] = dir;
+  }
+  e.cellDir = d;
+}
+/* What a bulk button should do next: if the group is all one direction,
+   advance it; if it is mixed, straighten it out first. */
+function nextFor(e, row, col){
+  var d = cellDirs(e), seen = null, mixed = false;
+  for(var r=0;r<d.length;r++) for(var c=0;c<d[r].length;c++){
+    if(row!=null && r!==row) continue;
+    if(col!=null && c!==col) continue;
+    if(seen===null) seen = d[r][c];
+    else if(seen !== d[r][c]) mixed = true;
+  }
+  if(mixed || seen===null) return 'h';
+  return DIR_CYCLE[seen];
+}
+var DIR_NAME = {h:'horizontal', up:'turned, reads bottom to top',
+                down:'turned, reads top to bottom', stack:'letters stacked downward'};
+
+/* ---- cell colour painting ----
+   Pick a colour, then click cells to apply it. Kept in module scope so the
+   choice survives the inspector being rebuilt after every click. */
+var PALETTE = ['#000000','#1f2933','#55636f','#9aa7b3','#d7dee5','#ffffff',
+               '#b71c1c','#e53935','#fb8c00','#fdd835','#43a047','#1e88e5','#8e24aa'];
+var paintCol = '#000000';    /* null means clear back to inherited */
+var paintTgt = 'bg';         /* 'bg' or 'fg' */
+
+function paintPalette(){
+  var wrap = h('div');
+  var seg = h('div',{class:'seg',style:'max-width:190px;margin-bottom:8px'});
+  [['bg','Fill'],['fg','Text']].forEach(function(o){
+    var b = h('button',{text:o[1]});
+    b.setAttribute('aria-pressed', paintTgt===o[0]?'true':'false');
+    b.onclick = function(){ paintTgt = o[0]; inspector(); };
+    seg.appendChild(b);
+  });
+  wrap.appendChild(seg);
+
+  var pal = h('div',{class:'pal'});
+  PALETTE.forEach(function(c){
+    var b = h('button');
+    b.style.background = c;
+    b.title = c;
+    if(paintCol===c) b.className = 'on';
+    b.onclick = function(){ paintCol = c; inspector(); };
+    pal.appendChild(b);
+  });
+  var custom = h('input',{type:'color',value: paintCol || '#000000'});
+  custom.title = 'Custom colour';
+  custom.oninput = function(){ paintCol = custom.value; };
+  custom.onchange = function(){ inspector(); };
+  pal.appendChild(custom);
+  var clr = h('button',{class:'clr'+(paintCol===null?' on':''),text:'\\u2298'});
+  clr.title = 'Clear back to the table default';
+  clr.onclick = function(){ paintCol = null; inspector(); };
+  pal.appendChild(clr);
+  wrap.appendChild(pal);
+  return wrap;
+}
+
+/* Grid mirroring the table. Each button previews that cell's real colours
+   and applies the current paint when clicked. */
+function colorMatrix(e){
+  var col = cellColors(e);
+  var C = e.rows[0] ? e.rows[0].length : 0;
+  var mx = h('div',{class:'colmx'});
+  mx.style.gridTemplateColumns = '22px repeat('+C+',minmax(0,1fr))';
+
+  function apply(row, colIdx){
+    snap();
+    var key = paintTgt==='bg' ? 'cellBg' : 'cellFg';
+    var g = cellColors(e);
+    var t = paintTgt==='bg' ? g.bg : g.fg;
+    for(var r=0;r<t.length;r++) for(var c=0;c<t[r].length;c++){
+      if(row!=null && r!==row) continue;
+      if(colIdx!=null && c!==colIdx) continue;
+      t[r][c] = paintCol===null ? '' : paintCol;
+    }
+    e[key] = t;
+    live(); inspector();
+  }
+  function bulk(label, title, row, colIdx){
+    var b = h('button',{class:'hd',text:label});
+    b.title = title;
+    b.onclick = function(){ apply(row, colIdx); };
+    return b;
+  }
+
+  mx.appendChild(bulk('\\u2b1a','Paint every cell',null,null));
+  for(var c=0;c<C;c++) mx.appendChild(bulk(String(c+1),'Paint column '+(c+1),null,c));
+
+  e.rows.forEach(function(rw,ri){
+    mx.appendChild(bulk(String(ri+1),'Paint row '+(ri+1), ri, null));
+    rw.forEach(function(cell,ci){
+      var st = cellStyle(e, ri, ci);
+      var b = h('button',{text: String(cell==null?'':cell).trim() || '\\u00b7'});
+      b.style.background = st.bg || 'transparent';
+      b.style.color = st.fg;
+      if(!st.bg) b.style.borderStyle = 'dashed';
+      b.title = 'R'+(ri+1)+' C'+(ci+1)+
+        ' \\u2014 fill '+(col.bg[ri][ci]||'inherited')+
+        ', text '+(col.fg[ri][ci]||'auto');
+      b.onclick = function(){ apply(ri, ci); };
+      mx.appendChild(b);
+    });
+  });
+  return mx;
+}
+
+/* Grid of per-cell direction buttons, with row, column and all-cells
+   headers around the edge. Every cell is individually clickable. */
+function dirMatrix(e){
+  var d = cellDirs(e);
+  var C = e.rows[0] ? e.rows[0].length : 0;
+  var mx = h('div',{class:'dirmx'});
+  mx.style.gridTemplateColumns = '22px repeat('+C+',minmax(0,1fr))';
+
+  function icon(dir){
+    if(dir==='stack'){                       /* the icon is the effect itself */
+      var s = h('span',{class:'ar stk',text:'AB'});
+      return s;
+    }
+    return h('span',{class:'ar',text:{h:'\\u2192', up:'\\u2191', down:'\\u2193'}[dir]});
+  }
+  function bulk(label, title, row, col){
+    var b = h('button',{class:'hd',text:label});
+    b.title = title;
+    b.onclick = function(){
+      snap();
+      setDir(e, nextFor(e, row, col), row, col);
+      live(); inspector();
+    };
+    return b;
+  }
+
+  mx.appendChild(bulk('\\u2b1a','Cycle every cell',null,null));
+  for(var c=0;c<C;c++) mx.appendChild(bulk(String(c+1),'Cycle column '+(c+1),null,c));
+
+  d.forEach(function(rw,ri){
+    mx.appendChild(bulk(String(ri+1),'Cycle row '+(ri+1), ri, null));
+    rw.forEach(function(dir,ci){
+      var b = h('button');
+      b.dataset.d = dir;
+      var txt = String(e.rows[ri][ci]==null?'':e.rows[ri][ci]).trim();
+      b.appendChild(icon(dir));
+      if(txt) b.appendChild(h('span',{class:'cap',text:txt}));
+      b.title = 'R'+(ri+1)+' C'+(ci+1)+(txt?' \\u00b7 '+txt:'')+' \\u2014 '+DIR_NAME[dir];
+      b.onclick = function(){
+        snap();
+        e.cellDir[ri][ci] = DIR_CYCLE[e.cellDir[ri][ci]] || 'up';
+        live(); inspector();
+      };
+      mx.appendChild(b);
+    });
+  });
+  return mx;
+}
+/* Size rows/columns to their content, using the same text metrics as export. */
+function measure(text, sizePt, bold){
+  var cv = measure.cv || (measure.cv = document.createElement('canvas'));
+  var cx = cv.getContext('2d');
+  if(!cx) return String(text==null?'':text).length * sizePt * PT * 0.5;
+  cx.font = (bold?'700 ':'')+(sizePt*PT*MM)+'px '+fontCss('helvetica');
+  return cx.measureText(String(text==null?'':text)).width / MM;   /* mm */
+}
+/* Each mode needs a different axis measured: horizontal cells need width for
+   their text, turned cells need height for it, stacked cells need one line of
+   height per character and only one character's width. */
+function autoCols(e){
+  snap();
+  var g = tableGeom(e), d = cellDirs(e), line = e.size*PT*1.15;
+  e.colW = g.ws.map(function(_,ci){
+    var need = 0;
+    e.rows.forEach(function(row,ri){
+      var bold = e.head && ri===0 && e.headBold, dir = d[ri][ci], v;
+      if(dir==='h')          v = measure(row[ci], e.size, bold) + 2*e.pad;
+      else if(dir==='stack') v = widestChar(row[ci], e.size, bold) + 2*e.pad;
+      else                   v = line + e.pad;
+      need = Math.max(need, v);
+    });
+    return Math.max(3, need + 0.6);
+  });
+  e.w = r2(sumOf(e.colW));
+  live(); inspector();
+}
+function autoRows(e){
+  snap();
+  var d = cellDirs(e), line = e.size*PT*1.15;
+  e.rowH = e.rows.map(function(row,ri){
+    var bold = e.head && ri===0 && e.headBold, need = 0;
+    row.forEach(function(cell,ci){
+      var dir = d[ri][ci], v;
+      if(dir==='h')          v = line + e.pad;
+      else if(dir==='stack') v = stackChars(cell).length * line + e.pad;
+      else                   v = measure(cell, e.size, bold) + 2*e.pad;
+      need = Math.max(need, v);
+    });
+    return r2(Math.max(3, need + 0.4));
+  });
+  e.h = r2(sumOf(e.rowH));
+  live(); inspector();
+}
+function widestChar(text, sizePt, bold){
+  var chars = stackChars(text), wide = 0;
+  for(var i=0;i<chars.length;i++) wide = Math.max(wide, measure(chars[i], sizePt, bold));
+  return wide;
+}
+
+function tableInsp(box,e){
+  var g = tableGeom(e);
+
+  box.appendChild(h('p',{class:'lbl',text:'Cells'}));
+  var grid = h('div',{style:'display:grid;gap:4px;grid-template-columns:repeat('+e.rows[0].length+',1fr);margin-bottom:8px'});
+  e.rows.forEach(function(rw,ri){
+    rw.forEach(function(cell,ci){
+      var i = h('input',{type:'text',value:cell});
+      if(e.head && ri===0) i.style.borderColor = 'var(--cyan-d)';
+      i.oninput = function(){ e.rows[ri][ci] = i.value; live(); };
+      i.onchange = function(){ snap(); layers(); };
+      grid.appendChild(i);
+    });
+  });
+  box.appendChild(grid);
+  box.appendChild(h('div',{class:'grid2'},
+    h('button',{class:'btn sm',text:'+ Row',onclick:function(){
+      snap();
+      var add = e.rowH.length ? e.rowH[e.rowH.length-1] : 5;
+      e.rows.push(e.rows[0].map(function(){return '';}));
+      e.rowH.push(add); e.h = r2(sumOf(e.rowH));
+      live(); inspector(); }}),
+    h('button',{class:'btn sm',text:'\u2212 Row',onclick:function(){
+      if(e.rows.length<2) return;
+      snap();
+      e.rows.pop(); e.rowH.pop(); e.h = r2(sumOf(e.rowH));
+      live(); inspector(); }}),
+    h('button',{class:'btn sm',text:'+ Column',onclick:function(){
+      snap();
+      var add = e.colW.length ? e.colW[e.colW.length-1] : 10;
+      e.rows.forEach(function(r){ r.push(''); });
+      e.colW.push(add); e.w = r2(sumOf(e.colW));
+      live(); inspector(); }}),
+    h('button',{class:'btn sm',text:'\u2212 Column',onclick:function(){
+      if(e.rows[0].length<2) return;
+      snap();
+      e.rows.forEach(function(r){ r.pop(); });
+      e.colW.pop(); e.w = r2(sumOf(e.colW));
+      live(); inspector(); }})
+  ));
+
+  /* --- per-column widths in mm --- */
+  box.appendChild(h('div',{style:'height:14px'}));
+  box.appendChild(h('p',{class:'lbl',text:'Column widths mm'}));
+  box.appendChild(sizeFields(e, 'colW', 'w'));
+  box.appendChild(h('div',{class:'grid2',style:'margin-bottom:14px'},
+    h('button',{class:'btn sm',text:'Even columns',onclick:function(){
+      snap();
+      var each = e.w/e.colW.length;
+      e.colW = e.colW.map(function(){ return each; });
+      live(); inspector(); }}),
+    h('button',{class:'btn sm',text:'Fit to text',onclick:function(){ autoCols(e); }})
+  ));
+
+  /* --- per-row heights in mm --- */
+  box.appendChild(h('p',{class:'lbl',text:'Row heights mm'}));
+  box.appendChild(sizeFields(e, 'rowH', 'h'));
+  box.appendChild(h('div',{class:'grid2',style:'margin-bottom:14px'},
+    h('button',{class:'btn sm',text:'Even rows',onclick:function(){
+      snap();
+      var each = e.h/e.rowH.length;
+      e.rowH = e.rowH.map(function(){ return each; });
+      live(); inspector(); }}),
+    h('button',{class:'btn sm',text:'Fit to text',onclick:function(){ autoRows(e); }})
+  ));
+  box.appendChild(h('p',{class:'note',style:'margin:-6px 0 14px',
+    text:'Drag the lines inside the table on the card to resize a single row or column. Typing here changes the table size to match.'}));
+
+  /* --- text direction, one control per cell --- */
+  box.appendChild(h('p',{class:'lbl',text:'Text direction — click any cell'}));
+  box.appendChild(dirMatrix(e));
+  box.appendChild(h('p',{class:'note',style:'margin:0 0 16px',
+    text:'Each button is one cell. Click to cycle: \u2192 horizontal, \u2191 turned up, \u2193 turned down, then AB for letters stacked one per line. Edge buttons cycle a whole row or column, the corner cycles everything. Turned and stacked cells need row height — Fit to text works it out.'}));
+
+  /* --- per-cell colours --- */
+  box.appendChild(h('p',{class:'lbl',text:'Cell colours — pick, then click cells'}));
+  box.appendChild(paintPalette());
+  box.appendChild(colorMatrix(e));
+  box.appendChild(h('label',{class:'chk'},
+    (function(){
+      var i = h('input',{type:'checkbox'});
+      i.checked = e.autoInk!==false;
+      i.onchange = function(){ e.autoInk = i.checked; snap(); live(); inspector(); };
+      return i;
+    })(),
+    'Auto white or black text on filled cells'));
+  box.appendChild(h('p',{class:'note',style:'margin:0 0 16px',
+    text:'Fill a cell black to strike it out. With auto text on, its writing flips to white so it stays readable; switch to Text to set a colour yourself, or use the crossed swatch to clear a cell back to the table default.'}));
+
+  box.appendChild(h('p',{class:'lbl',text:'Style'}));
+  if(!e.font) e.font = 'helvetica';
+  box.appendChild(row('', field('Typeface', sel(e,'font',FONTS.map(function(f){return [f.v,f.n];})))));
+  box.appendChild(row('c3',
+    field('Size pt', num(e,'size',{step:0.5,min:3,max:24})),
+    field('Pad mm', num(e,'pad',{step:0.1,min:0,max:6})),
+    field('Text', col(e,'color'))
+  ));
+  box.appendChild(row('c3',
+    field('Rule mm', num(e,'bw',{step:0.05,min:0,max:2})),
+    field('Rule col', col(e,'bc')),
+    field('Head bg', col(e,'headBg'))
+  ));
+  box.appendChild(row('', field('Align', segment(e,'align',[['left','Left'],['center','Centre'],['right','Right']]))));
+  box.appendChild(chk('First row is a header', e,'head'));
+  box.appendChild(chk('Bold header', e,'headBold'));
+  box.appendChild(chk('Shade alternate rows', e,'zebra'));
+  box.appendChild(h('p',{class:'note',text:'Rows share the height evenly — drag the bottom handle to grow them all.'}));
+}
+
+function imageInsp(box,e){
+  box.appendChild(h('p',{class:'lbl',text:'Image'}));
+  box.appendChild(h('button',{class:'btn',style:'width:100%;margin-bottom:10px',text:e.src?'Replace image…':'Choose image…',onclick:function(){ pickImage(e); }}));
+  if(e.src){
+    box.appendChild(row('', field('Fit', segment(e,'fit',[['cover','Fill'],['contain','Fit'],['stretch','Stretch']]))));
+    box.appendChild(row('c2',
+      field('Corner mm', num(e,'radius',{step:0.5,min:0,max:30})),
+      field('Aspect', h('button',{class:'btn sm',style:'width:100%',text:'Match image',onclick:function(){
+        var im = new Image();
+        im.onload = function(){ snap(); e.h = r2(e.w*im.height/im.width); live(); inspector(); };
+        im.src = e.src;
+      }}))
+    ));
+    box.appendChild(chk('Greyscale', e,'gray'));
+    box.appendChild(h('p',{class:'note',text:'Imported images are resized to 1600 px on the long edge — plenty for 300 dpi at card size, and it keeps saved files small.'}));
+  } else {
+    box.appendChild(h('p',{class:'note',text:'PNG, JPEG or WebP. A photo box of 24 × 30 mm suits a standard portrait.'}));
+  }
+}
+
+function qrInsp(box,e){
+  box.appendChild(h('p',{class:'lbl',text:'QR content'}));
+  var ta = h('textarea');
+  ta.value = e.data;
+  ta.oninput = function(){ e.data = ta.value; live(); };
+  ta.onchange = function(){ snap(); layers(); };
+  box.appendChild(row('', ta));
+  box.appendChild(row('c2',
+    field('Error corr.', sel(e,'ec',[['L','L · 7%'],['M','M · 15%'],['Q','Q · 25%'],['H','H · 30%']])),
+    field('Quiet zone', num(e,'quiet',{step:1,min:0,max:6}))
+  ));
+  box.appendChild(row('c2', field('Dark', col(e,'color')), field('Light', col(e,'bg'))));
+  box.appendChild(h('button',{class:'btn sm',style:'width:100%;margin-top:6px',text:'Make square',onclick:function(){ snap(); e.h = e.w; live(); inspector(); }}));
+  box.appendChild(h('p',{class:'note',text:'Keep it 15 mm or larger for reliable phone scanning off a laser print. Level M is a good default; use H if the card will be laminated with a glossy finish.'}));
+}
+
+function rectInsp(box,e){
+  box.appendChild(h('p',{class:'lbl',text:'Shape'}));
+  box.appendChild(chk('Fill', e,'hasFill', true));
+  if(e.hasFill) box.appendChild(row('', field('Fill colour', col(e,'fill'))));
+  box.appendChild(chk('Outline', e,'hasStroke', true));
+  if(e.hasStroke) box.appendChild(row('c2',
+    field('Width mm', num(e,'sw',{step:0.05,min:0.05,max:3})),
+    field('Colour', col(e,'stroke'))
+  ));
+  box.appendChild(row('', field('Corner mm', num(e,'radius',{step:0.5,min:0,max:30}))));
+  box.appendChild(h('p',{class:'note',text:'A box 0.3 mm high makes a clean rule. Full-bleed panels can sit at X 0, Y 0 — the card clips them to the rounded corner.'}));
+}
+
+/* ---- image import ---- */
+var pendingImg = null;
+function pickImage(e){ pendingImg = e; $('#imgFile').click(); }
+$('#imgFile').onchange = function(){
+  var f = this.files[0]; if(!f) return;
+  var fr = new FileReader();
+  fr.onload = function(){
+    var im = new Image();
+    im.onload = function(){
+      var max = 1600, sc = Math.min(1, max/Math.max(im.width,im.height));
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(im.width*sc); cv.height = Math.round(im.height*sc);
+      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+      var isPng = /^data:image\/png/.test(fr.result);
+      var data = cv.toDataURL(isPng?'image/png':'image/jpeg', 0.92);
+      snap();
+      pendingImg.src = data;
+      pendingImg.name = f.name.slice(0,24);
+      if(pendingImg.h===30 && pendingImg.w===24) pendingImg.h = r2(pendingImg.w*cv.height/cv.width);
+      drawAll();
+      status('Image added · '+cv.width+'×'+cv.height+' px');
+    };
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(f);
+  this.value = '';
+};
+
+/* ============================ toolbar wiring ============================ */
+Array.prototype.forEach.call(document.querySelectorAll('[data-add]'), function(b){
+  b.onclick = function(){
+    var t = b.dataset.add;
+    if(t==='qr' && typeof qrcode === 'undefined'){ status('QR library did not load — check your connection'); return; }
+    snap();
+    var e = mk(t);
+    els().push(e);
+    S.sel = e.id;
+    drawAll();
+    if(t==='image') pickImage(e);
+  };
+});
+
+var presetSel = $('#preset');
+PRESETS.forEach(function(p){ presetSel.appendChild(h('option',{value:p.id,text:p.n})); });
+presetSel.value = 'cr80';
+presetSel.onchange = function(){
+  var p = PRESETS.filter(function(x){return x.id===presetSel.value;})[0];
+  snap();
+  S.doc.card.preset = p.id;
+  if(p.id!=='custom'){
+    var land = S.doc.card.orient==='landscape';
+    S.doc.card.w = land?p.w:p.h;
+    S.doc.card.h = land?p.h:p.w;
+    S.doc.card.r = p.r;
+  }
+  drawAll(); syncCard();
+};
+$('#orient').onclick = function(ev){
+  var b = ev.target.closest('button'); if(!b) return;
+  if(S.doc.card.orient===b.dataset.o) return;
+  snap();
+  S.doc.card.orient = b.dataset.o;
+  var t = S.doc.card.w; S.doc.card.w = S.doc.card.h; S.doc.card.h = t;
+  drawAll(); syncCard();
+};
+$('#sideSeg').onclick = function(ev){
+  var b = ev.target.closest('button'); if(!b) return;
+  S.side = b.dataset.s;
+  S.sel = null;
+  Array.prototype.forEach.call(this.children,function(x){ x.setAttribute('aria-pressed', x===b?'true':'false'); });
+  drawAll();
+};
+function syncCard(){
+  $('#cw').value = S.doc.card.w;
+  $('#ch').value = S.doc.card.h;
+  $('#cr').value = S.doc.card.r;
+  $('#cs').value = S.doc.card.safe;
+  $('#cbg').value = side().bg;
+  presetSel.value = S.doc.card.preset;
+  Array.prototype.forEach.call($('#orient').children,function(x){
+    x.setAttribute('aria-pressed', x.dataset.o===S.doc.card.orient?'true':'false');
+  });
+}
+['cw','ch','cr','cs'].forEach(function(id){
+  var map = {cw:'w',ch:'h',cr:'r',cs:'safe'};
+  $('#'+id).oninput = function(){
+    S.doc.card[map[id]] = parseFloat(this.value)||0;
+    S.doc.card.preset = 'custom';
+    presetSel.value = 'custom';
+    drawStage();
+  };
+  $('#'+id).onchange = function(){ snap(); };
+});
+$('#cbg').oninput = function(){ side().bg = this.value; drawStage(); };
+$('#cbg').onchange = function(){ snap(); };
+$('#showSafe').onchange = function(){ S.safe = this.checked; drawStage(); };
+$('#showMarks').onchange = function(){ S.marks = this.checked; drawStage(); };
+$('#snapOn').onchange = function(){ S.snap = this.checked; };
+
+$('#zoom').oninput = function(){
+  S.zoom = parseFloat(this.value);
+  $('#zoomv').textContent = Math.round(S.zoom*100)+'%';
+  drawStage();
+};
+$('#btnFit').onclick = fit;
+function fit(){
+  var w = $('#stagewrap').clientWidth - 110, hgt = $('#stagewrap').clientHeight - 110;
+  var z = Math.min(w/(S.doc.card.w*MM), hgt/(S.doc.card.h*MM));
+  S.zoom = clamp(Math.round(z*20)/20, 1, 8);
+  $('#zoom').value = S.zoom;
+  $('#zoomv').textContent = Math.round(S.zoom*100)+'%';
+  drawStage();
+}
+
+/* save / open */
+$('#btnSave').onclick = function(){
+  var blob = new Blob([JSON.stringify(S.doc,null,1)],{type:'application/json'});
+  var a = h('a',{href:URL.createObjectURL(blob), download:'card-template.json'});
+  document.body.appendChild(a); a.click(); a.remove();
+  status('Template saved');
+};
+$('#btnOpen').onclick = function(){ $('#jsonFile').click(); };
+$('#jsonFile').onchange = function(){
+  var f = this.files[0]; if(!f) return;
+  var fr = new FileReader();
+  fr.onload = function(){
+    try{
+      var d = JSON.parse(fr.result);
+      if(!d.card || !d.front) throw 0;
+      snap(); S.doc = d; S.sel = null; drawAll();
+      status('Opened '+f.name);
+    }catch(err){ status('That file is not a Card Studio template'); }
+  };
+  fr.readAsText(f);
+  this.value = '';
+};
+
+/* keyboard */
+window.addEventListener('keydown', function(ev){
+  var tag = (ev.target.tagName||'').toLowerCase();
+  if(tag==='input'||tag==='textarea'||tag==='select'||ev.target.isContentEditable) return;
+  var e = byId(S.sel);
+  if((ev.ctrlKey||ev.metaKey) && ev.key.toLowerCase()==='z'){ ev.preventDefault(); ev.shiftKey?redo():undo(); return; }
+  if((ev.ctrlKey||ev.metaKey) && ev.key.toLowerCase()==='y'){ ev.preventDefault(); redo(); return; }
+  if((ev.ctrlKey||ev.metaKey) && ev.key.toLowerCase()==='d'){ ev.preventDefault(); dupe(); return; }
+  if(!e) return;
+  if(ev.key==='Delete'||ev.key==='Backspace'){ ev.preventDefault(); del(e.id); return; }
+  var step = ev.shiftKey?0.2:1, moved = false;
+  if(ev.key==='ArrowLeft'){ e.x = r2(e.x-step); moved=true; }
+  if(ev.key==='ArrowRight'){ e.x = r2(e.x+step); moved=true; }
+  if(ev.key==='ArrowUp'){ e.y = r2(e.y-step); moved=true; }
+  if(ev.key==='ArrowDown'){ e.y = r2(e.y+step); moved=true; }
+  if(moved){ ev.preventDefault(); drawStage(); inspector(); save(); }
+});
+
+/* ============================ resizable rails ============================ */
+var RAIL = {L:230, R:300};
+var RAIL_MIN = 190, RAIL_MAX = 760, RAIL_DEF = {L:230, R:300};
+
+function applyRails(){
+  document.documentElement.style.setProperty('--railL', RAIL.L+'px');
+  document.documentElement.style.setProperty('--railR', RAIL.R+'px');
+}
+function saveRails(){
+  try{
+    if(window.storage && window.storage.set)
+      window.storage.set('cardstudio:rails', JSON.stringify(RAIL));
+  }catch(err){}
+}
+function restoreRails(){
+  try{
+    if(window.storage && window.storage.get){
+      window.storage.get('cardstudio:rails').then(function(r){
+        if(!r || !r.value) return;
+        var v = JSON.parse(r.value);
+        if(v && v.L && v.R){
+          RAIL.L = clamp(v.L, RAIL_MIN, RAIL_MAX);
+          RAIL.R = clamp(v.R, RAIL_MIN, RAIL_MAX);
+          applyRails();
+        }
+      }).catch(function(){});
+    }
+  }catch(err){}
+}
+(function railDrag(){
+  var gd = null;
+  function limit(){
+    /* never let the rails squeeze the stage below a usable width */
+    return Math.max(RAIL_MIN, Math.min(RAIL_MAX, window.innerWidth - 420));
+  }
+  ['gutL','gutR'].forEach(function(id){
+    var g = $('#'+id), key = id==='gutL' ? 'L' : 'R';
+    g.addEventListener('pointerdown', function(ev){
+      gd = {key:key, sx:ev.clientX, start:RAIL[key]};
+      g.classList.add('act');
+      document.body.classList.add('resizing');
+      g.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    });
+    g.addEventListener('dblclick', function(){
+      RAIL[key] = RAIL_DEF[key];
+      applyRails(); saveRails(); fit();
+    });
+  });
+  window.addEventListener('pointermove', function(ev){
+    if(!gd) return;
+    var d = ev.clientX - gd.sx;
+    RAIL[gd.key] = clamp(gd.start + (gd.key==='L' ? d : -d), RAIL_MIN, limit());
+    applyRails();
+  });
+  window.addEventListener('pointerup', function(){
+    if(!gd) return;
+    gd = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.gutter'), function(n){ n.classList.remove('act'); });
+    document.body.classList.remove('resizing');
+    saveRails();
+  });
+})();
+
+function drawAll(){ drawStage(); inspector(); layers(); syncCard(); }
+
+/* ============================ PDF export ============================ */
+var sheetSel = $('#oSheet');
+SHEETS.forEach(function(s){ sheetSel.appendChild(h('option',{value:s.id,text:s.n})); });
+var labelSel = $('#oLabel');
+LABELS.forEach(function(l){ labelSel.appendChild(h('option',{value:l.id,text:l.n})); });
+var dlg = $('#dlg');
+var EMODE = 'grid';        /* 'grid' | 'label' */
+var LSEL = [0,1,2,3];      /* which label positions are still on the sheet */
+
+$('#btnExport').onclick = function(){ refreshExport(); $('#out').className='out'; dlg.showModal(); };
+$('#dlgX').onclick = function(){ dlg.close(); };
+['oSheet','oMargin','oGap','oCopies','oFill','oSides','oMerge','oCsv',
+ 'oInner','oLGap','oPack','oCalX','oCalY'].forEach(function(id){
+  var n = $('#'+id); if(!n) return;
+  n.oninput = refreshExport; n.onchange = refreshExport;
+});
+LKEYS.forEach(function(k){
+  var n = $('#L_'+k); if(!n) return;
+  n.oninput = function(){ labelSel.value='lcust'; refreshExport(); };
+});
+
+$('#oMode').onclick = function(ev){
+  var b = ev.target.closest('button'); if(!b) return;
+  EMODE = b.dataset.m;
+  Array.prototype.forEach.call(this.children,function(x){ x.setAttribute('aria-pressed', x===b?'true':'false'); });
+  $('#paneGrid').hidden = EMODE!=='grid';
+  $('#paneLabel').hidden = EMODE!=='label';
+  $('#mirrorWrap').style.display = EMODE==='grid' ? '' : 'none';
+  refreshExport();
+};
+labelSel.onchange = function(){
+  var p = LABELS.filter(function(x){return x.id===labelSel.value;})[0];
+  LKEYS.forEach(function(k){ $('#L_'+k).value = p[k]; });
+  LSEL = []; for(var i=0;i<p.cols*p.rows;i++) LSEL.push(i);
+  refreshExport();
+};
+$('#pickAll').onclick = function(){ var L=labelSpec(); LSEL=[]; for(var i=0;i<L.cols*L.rows;i++) LSEL.push(i); refreshExport(); };
+$('#pickNone').onclick = function(){ LSEL=[]; refreshExport(); };
+
+function refreshExport(){ if(EMODE==='label') drawPicker(); updateFitNote(); }
+
+/* ---- label geometry ---- */
+function labelSpec(){
+  var p = LABELS.filter(function(x){return x.id===labelSel.value;})[0] || LABELS[0];
+  var o = {id:p.id};
+  LKEYS.forEach(function(k){
+    var n = $('#L_'+k), v = n && n.value!=='' ? parseFloat(n.value) : NaN;
+    o[k] = isNaN(v) ? p[k] : v;
+  });
+  o.cols = Math.max(1, Math.round(o.cols));
+  o.rows = Math.max(1, Math.round(o.rows));
+  return o;
+}
+/* How many card sides fit inside one label, trying both orientations. */
+function labelFit(){
+  var c = S.doc.card, L = labelSpec();
+  var inner = parseFloat($('#oInner').value)||0, gap = parseFloat($('#oLGap').value)||0;
+  var uw = L.lw - 2*inner, uh = L.lh - 2*inner;
+  function f(cw,ch,rot){
+    var cols = Math.floor((uw+gap)/(cw+gap)), rows = Math.floor((uh+gap)/(ch+gap));
+    cols = Math.max(0,cols); rows = Math.max(0,rows);
+    return {cols:cols, rows:rows, n:cols*rows, cw:cw, ch:ch, rot:rot};
+  }
+  var a = f(c.w, c.h, 0), b = f(c.h, c.w, 90);   /* rot 90 -> footprint is h wide, w tall */
+  var best = ($('#oPack').value==='auto' && b.n > a.n) ? b : a;
+  best.uw = uw; best.uh = uh; best.inner = inner; best.gap = gap; best.L = L;
+  return best;
+}
+function labelSlots(){
+  var F = labelFit(), L = F.L, slots = [];
+  var cx = parseFloat($('#oCalX').value)||0, cy = parseFloat($('#oCalY').value)||0;
+  var bw = F.cols*F.cw + (F.cols-1)*F.gap, bh = F.rows*F.ch + (F.rows-1)*F.gap;
+  LSEL.slice().sort(function(a,b){return a-b;}).forEach(function(li){
+    var lc = li % L.cols, lr = Math.floor(li / L.cols);
+    if(lr >= L.rows) return;
+    var sx = L.mx + lc*L.px + F.inner + (F.uw-bw)/2 + cx;
+    var sy = L.my + lr*L.py + F.inner + (F.uh-bh)/2 + cy;
+    for(var r=0;r<F.rows;r++) for(var c=0;c<F.cols;c++)
+      slots.push({x: sx + c*(F.cw+F.gap), y: sy + r*(F.ch+F.gap), rot:F.rot});
+  });
+  return slots;
+}
+function drawPicker(){
+  var L = labelSpec(), F = labelFit(), box = $('#picker');
+  var scale = Math.min(158/L.pw, 214/L.ph);
+  box.style.width = (L.pw*scale)+'px';
+  box.style.height = (L.ph*scale)+'px';
+  box.innerHTML = '';
+  for(var r=0;r<L.rows;r++) for(var c=0;c<L.cols;c++){
+    (function(c,r){
+      var i = r*L.cols + c, on = LSEL.indexOf(i)>-1;
+      var b = h('button');
+      b.dataset.on = on?'1':'0';
+      b.style.left = (L.mx + c*L.px)*scale + 'px';
+      b.style.top  = (L.my + r*L.py)*scale + 'px';
+      b.style.width  = (L.lw*scale)+'px';
+      b.style.height = (L.lh*scale)+'px';
+      if(L.rows*L.cols <= 8){
+        b.appendChild(h('span',{text: on ? F.n+'×' : '—'}));
+        b.appendChild(h('span',{class:'k',text: on ? 'card side'+(F.n===1?'':'s') : 'skip'}));
+      }
+      b.onclick = function(){
+        var k = LSEL.indexOf(i);
+        if(k>-1) LSEL.splice(k,1); else LSEL.push(i);
+        refreshExport();
+      };
+      box.appendChild(b);
+    })(c,r);
+  }
+}
+
+function updateFitNote(){
+  var note = $('#fitNote'), n = cardCount();
+  if(EMODE==='label'){
+    var F = labelFit(), L = labelSpec(), per = F.n*LSEL.length;
+    if(!LSEL.length){ note.textContent = 'No labels selected — click a label above to use it.'; return; }
+    if(F.n===0){ note.textContent = 'The card is bigger than the usable label area. Reduce the inset, or use a smaller card.'; return; }
+    var slotsNeeded = n * ($('#oSides').value==='both'?2:1);
+    var pages = Math.max(1, Math.ceil(slotsNeeded/per));
+    note.textContent = F.cols+' × '+F.rows+' = '+F.n+' side'+(F.n===1?'':'s')+' per label'+
+      (F.rot?' (rotated)':'')+' · '+LSEL.length+' label'+(LSEL.length===1?'':'s')+' = '+per+
+      ' per sheet · '+slotsNeeded+' side'+(slotsNeeded===1?'':'s')+' · '+pages+' page'+(pages===1?'':'s');
+  } else {
+    var G = gridOf(), gper = G.cols*G.rows;
+    var gpages = Math.ceil(n/gper) * ($('#oSides').value==='both'?2:1);
+    note.textContent = G.cols+' × '+G.rows+' = '+gper+' cards per sheet · '+n+' cards · '+gpages+' page'+(gpages===1?'':'s');
+  }
+}
+function gridOf(){
+  var s = SHEETS.filter(function(x){return x.id===sheetSel.value;})[0];
+  var c = S.doc.card, m = parseFloat($('#oMargin').value)||0, g = parseFloat($('#oGap').value)||0;
+  if(s.id==='exact') return {pw:c.w+m*2, ph:c.h+m*2, cols:1, rows:1, m:m, g:0};
+  var cols = Math.max(1, Math.floor((s.w - 2*m + g)/(c.w + g)));
+  var rows = Math.max(1, Math.floor((s.h - 2*m + g)/(c.h + g)));
+  return {pw:s.w, ph:s.h, cols:cols, rows:rows, m:m, g:g};
+}
+function csvRows(){
+  var txt = $('#oCsv').value.trim();
+  if(!txt) return [];
+  var lines = txt.split(/\r?\n/).filter(function(l){return l.trim();});
+  if(lines.length<2) return [];
+  var head = splitCsv(lines[0]);
+  return lines.slice(1).map(function(l){
+    var c = splitCsv(l), o = {};
+    head.forEach(function(k,i){ o[k.trim()] = (c[i]||'').trim(); });
+    return o;
+  });
+}
+function splitCsv(line){
+  var out = [], cur = '', q = false;
+  for(var i=0;i<line.length;i++){
+    var ch = line[i];
+    if(q){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+    else if(ch==='"') q = true;
+    else if(ch===','){ out.push(cur); cur=''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function cardCount(){
+  if($('#oMerge').checked){
+    var r = csvRows().length;
+    return r || 1;
+  }
+  var n = parseInt($('#oCopies').value)||1;
+  var cardsPer;
+  if(EMODE==='label'){
+    var per = labelFit().n * LSEL.length;
+    var mult = $('#oSides').value==='both' ? 2 : 1;   /* fronts and backs share the sheet */
+    cardsPer = Math.floor(per/mult);
+  } else {
+    var G = gridOf();
+    cardsPer = G.cols*G.rows;                         /* sides go on separate pages */
+  }
+  if($('#oFill').checked && cardsPer>0) n = Math.max(n, Math.ceil(n/cardsPer)*cardsPer);
+  return n;
+}
+
+/* ---- imposition: both modes produce the same page/placement shape ---- */
+function buildQueue(n){
+  var sides = $('#oSides').value, q = [];
+  for(var i=0;i<n;i++){
+    if(sides==='both'){ q.push({side:'front',idx:i}); q.push({side:'back',idx:i}); }
+    else q.push({side:sides, idx:i});
+  }
+  return q;
+}
+function planGrid(){
+  var c = S.doc.card, G = gridOf();
+  var sides = $('#oSides').value, both = sides==='both';
+  var mirror = $('#oMirror').checked;
+  var n = cardCount(), per = G.cols*G.rows, count = Math.ceil(n/per);
+  var gw = G.cols*c.w + (G.cols-1)*G.g, gh = G.rows*c.h + (G.rows-1)*G.g;
+  var x0 = (G.pw-gw)/2, y0 = (G.ph-gh)/2, pages = [];
+  for(var p=0;p<count;p++){
+    var seq = both ? ['front','back'] : [sides];
+    for(var si=0;si<seq.length;si++){
+      var items = [];
+      for(var i=0;i<per;i++){
+        var idx = p*per+i;
+        if(idx>=n) break;
+        var cc = i%G.cols, rr = Math.floor(i/G.cols);
+        if(seq[si]==='back' && both && mirror) cc = G.cols-1-cc;
+        items.push({side:seq[si], idx:idx, rot:0,
+          x: x0 + cc*(c.w+G.g), y: y0 + rr*(c.h+G.g)});
+      }
+      pages.push({items:items});
+    }
+  }
+  return {pw:G.pw, ph:G.ph, pages:pages, mode:'grid'};
+}
+function planLabel(){
+  var L = labelSpec(), slots = labelSlots();
+  var q = buildQueue(cardCount());
+  if(!slots.length) return {pw:L.pw, ph:L.ph, pages:[], mode:'label', L:L};
+  var count = Math.max(1, Math.ceil(q.length/slots.length)), pages = [], qi = 0;
+  for(var p=0;p<count;p++){
+    var items = [];
+    for(var s=0;s<slots.length && qi<q.length;s++){
+      var e = q[qi++];
+      items.push({side:e.side, idx:e.idx, rot:slots[s].rot, x:slots[s].x, y:slots[s].y});
+    }
+    pages.push({items:items});
+  }
+  return {pw:L.pw, ph:L.ph, pages:pages, mode:'label', L:L};
+}
+function planPages(){ return EMODE==='label' ? planLabel() : planGrid(); }
+
+$('#doExport').onclick = function(){
+  if(!window.jspdf){ $('#dlgMsg').textContent = 'The PDF library did not load. Use Print sheet instead, and choose Save as PDF.'; return; }
+  $('#dlgMsg').textContent = 'Building…';
+  setTimeout(function(){ buildPdf().catch(function(err){ $('#dlgMsg').textContent = 'Export failed: '+err.message; }); }, 30);
+};
+
+async function buildPdf(){
+  var jsPDF = window.jspdf.jsPDF;
+  var c = S.doc.card, P = planPages();
+  var gray = $('#oGray').checked, marks = $('#oMarks').value;
+  var rows = $('#oMerge').checked ? csvRows() : [];
+  var outline = P.mode==='label' && $('#oOutline').checked;
+
+  if(!P.pages.length || !P.pages[0].items.length){
+    $('#dlgMsg').textContent = P.mode==='label'
+      ? 'Nothing to place — select a label, or reduce the inset so the card fits.'
+      : 'Nothing to place.';
+    return;
+  }
+
+  var pdf = new jsPDF({unit:'mm', format:[P.pw,P.ph],
+    orientation: P.pw>P.ph?'landscape':'portrait', compress:true});
+  pdf.setProperties({title:'Card Studio export'});
+
+  var placed = 0;
+  for(var p=0; p<P.pages.length; p++){
+    if(p) pdf.addPage([P.pw,P.ph], P.pw>P.ph?'landscape':'portrait');
+    if(outline) outlineLabels(pdf, P.L);
+    var items = P.pages[p].items;
+    for(var i=0;i<items.length;i++){
+      var it = items[i];
+      mergeRow = rows.length ? rows[it.idx % rows.length] : null;
+      await drawCardPdf(pdf, it.side, it.x, it.y, gray, it.rot, P.ph);
+      drawMarks(pdf, it.x, it.y, marks, gray, it.rot);
+      placed++;
+    }
+  }
+  mergeRow = null;
+
+  var blob = pdf.output('blob');
+  var url = URL.createObjectURL(blob);
+  var out = $('#out');
+  out.className = 'out on';
+  out.innerHTML = '';
+  var name = (P.mode==='label' ? 'labels-' : 'cards-') + c.w.toFixed(0)+'x'+c.h.toFixed(0)+'mm.pdf';
+  out.appendChild(h('div',{style:'margin-bottom:8px;font-size:12px',
+    text:'Ready — '+pdf.getNumberOfPages()+' page(s), '+placed+' card side(s). Print at 100% scale, page scaling off.'}));
+  out.appendChild(h('a',{href:url,download:name,text:'Download '+name}));
+  out.appendChild(h('a',{href:url,target:'_blank',rel:'noopener',text:'Open in a new tab'}));
+  $('#dlgMsg').textContent = 'Done';
+  status('PDF built · '+placed+' card sides');
+}
+
+/* faint outline of every label on the sheet — alignment aid only */
+function outlineLabels(pdf, L){
+  pdf.setDrawColor(190,190,190);
+  pdf.setLineWidth(0.1);
+  for(var r=0;r<L.rows;r++) for(var c=0;c<L.cols;c++)
+    pdf.rect(L.mx + c*L.px, L.my + r*L.py, L.lw, L.lh, 'S');
+}
+
+function setFill(pdf,hexv,gray){ var c=hex2rgb(gray?grayHex(hexv):hexv); pdf.setFillColor(c[0],c[1],c[2]); }
+function setDraw(pdf,hexv,gray){ var c=hex2rgb(gray?grayHex(hexv):hexv); pdf.setDrawColor(c[0],c[1],c[2]); }
+function setText(pdf,hexv,gray){ var c=hex2rgb(gray?grayHex(hexv):hexv); pdf.setTextColor(c[0],c[1],c[2]); }
+
+/* Runs fn() inside a frame of localW x localH rotated into a footprint at
+   (ox,oy). 'up' reads bottom-to-top, 'down' reads top-to-bottom. Matrices
+   compose, so this nests correctly inside a rotated card. */
+function inRotFrame(pdf, dir, ox, oy, localW, localH, pageH, fn){
+  var K = 72/25.4;
+  pdf.saveGraphicsState();
+  pdf.setCurrentTransformationMatrix(dir==='up'
+    ? new pdf.Matrix(0, 1,-1,0,(ox+pageH)*K,        (pageH-oy-localW)*K)
+    : new pdf.Matrix(0,-1, 1,0,(ox+localH-pageH)*K, (pageH-oy)*K));
+  fn();
+  pdf.restoreGraphicsState();
+}
+/* Wrapped, aligned, vertically centred, clipped text inside a box.
+   When stacked, each character becomes its own line and is centred. */
+function cellText(pdf, txt, bx, by, bw, bh, e, stacked){
+  var clh = e.size*PT*1.15;
+  var lines = stacked ? stackChars(txt)
+                      : pdf.splitTextToSize(txt, Math.max(1, bw - 2*e.pad));
+  lines = lines.slice(0, Math.max(1, Math.floor((bh-0.2)/clh)));
+  var top = by + (bh - lines.length*clh)/2;
+  var ax, aa;
+  if(stacked){ ax = bx + bw/2; aa = 'center'; }
+  else if(e.align==='center'){ ax = bx + bw/2; aa = 'center'; }
+  else if(e.align==='right'){  ax = bx + bw - e.pad; aa = 'right'; }
+  else { ax = bx + e.pad; aa = 'left'; }
+  for(var i=0;i<lines.length;i++){
+    if(lines[i]===' ') continue;
+    pdf.text(lines[i], ax, top + i*clh + clh/2, {align:aa, baseline:'middle'});
+  }
+}
+
+async function drawCardPdf(pdf, sideKey, ox, oy, gray, rot, pageH){
+  var c = S.doc.card;
+  if(rot === 90){
+    /* rotate the whole card 90deg clockwise about its placement corner.
+       translation components of the matrix must be in points, not mm. */
+    var K = 72/25.4;
+    pdf.saveGraphicsState();
+    pdf.setCurrentTransformationMatrix(new pdf.Matrix(0,-1,1,0,(ox + c.h - pageH)*K, (pageH - oy)*K));
+    await drawCardAt(pdf, sideKey, 0, 0, gray, pageH);
+    pdf.restoreGraphicsState();
+  } else {
+    await drawCardAt(pdf, sideKey, ox, oy, gray, pageH);
+  }
+}
+async function drawCardAt(pdf, sideKey, ox, oy, gray, pageH){
+  var c = S.doc.card, sd = S.doc[sideKey];
+  setFill(pdf, sd.bg, gray);
+  if(c.r>0) pdf.roundedRect(ox,oy,c.w,c.h,c.r,c.r,'F');
+  else pdf.rect(ox,oy,c.w,c.h,'F');
+  for(var i=0;i<sd.els.length;i++) await drawElPdf(pdf, sd.els[i], ox, oy, gray, pageH);
+}
+
+async function drawElPdf(pdf, e, ox, oy, gray, pageH){
+  var x = ox+e.x, y = oy+e.y;
+  if(e.type==='text'){
+    var style = (e.bold?'bold':'') + (e.italic?'italic':'');
+    pdf.setFont(e.font, style||'normal');
+    pdf.setFontSize(e.size);
+    setText(pdf, e.color, gray);
+    var lines = [];
+    sub(e.text).split('\n').forEach(function(para){
+      var w = pdf.splitTextToSize(para===''?' ':para, e.w);
+      lines = lines.concat(w);
+    });
+    var lh = e.size*PT*e.lh, block = lines.length*lh, top = y;
+    if(e.valign==='middle') top = y + (e.h-block)/2;
+    if(e.valign==='bottom') top = y + e.h - block;
+    var tx = x, al = 'left';
+    if(e.align==='center'){ tx = x + e.w/2; al = 'center'; }
+    if(e.align==='right'){ tx = x + e.w; al = 'right'; }
+    for(var i=0;i<lines.length;i++)
+      pdf.text(lines[i], tx, top + i*lh + lh/2, {align:al, baseline:'middle'});
+  }
+  else if(e.type==='table'){
+    var g = tableGeom(e), ws = g.ws, hs = g.hs, dirs = cellDirs(e);
+    pdf.setFontSize(e.size);
+    pdf.setLineWidth(Math.max(0.05,e.bw));
+    setDraw(pdf, e.bc, gray);
+    var cy = y;
+    for(var r=0;r<e.rows.length;r++){
+      var cx = x, rh = hs[r];
+      for(var cI=0;cI<e.rows[r].length;cI++){
+        var cw = ws[cI]||0;
+        var st = cellStyle(e, r, cI), head = st.head;
+        if(st.bg){ setFill(pdf, st.bg, gray); pdf.rect(cx,cy,cw,rh,'F'); }
+        if(e.bw>0) pdf.rect(cx,cy,cw,rh,'S');
+        pdf.setFont(e.font||'helvetica', (head&&e.headBold)?'bold':'normal');
+        setText(pdf, st.fg, gray);
+        var txt = sub(String(e.rows[r][cI]==null?'':e.rows[r][cI]));
+        var dir = dirs[r][cI];
+        if(dir==='h' || dir==='stack'){
+          cellText(pdf, txt, cx, cy, cw, rh, e, dir==='stack');
+        } else {
+          /* local frame is the cell turned on its side: rh long, cw across */
+          (function(t,px,py,pw,ph,d){
+            inRotFrame(pdf, d, px, py, ph, pw, pageH, function(){
+              cellText(pdf, t, 0, 0, ph, pw, e);
+            });
+          })(txt, cx, cy, cw, rh, dir);
+        }
+        cx += cw;
+      }
+      cy += rh;
+    }
+  }
+  else if(e.type==='image'){
+    if(!e.src) return;
+    var r = await renderImage(e, gray);
+    if(r) pdf.addImage(r.data, r.fmt, x+r.dx, y+r.dy, r.w, r.h, undefined, 'FAST');
+  }
+  else if(e.type==='qr'){
+    var u = qrURL(e, sub(e.data));
+    if(u) pdf.addImage(u, 'PNG', x, y, e.w, e.h, undefined, 'FAST');
+  }
+  else{
+    if(e.hasFill) setFill(pdf, e.fill, gray);
+    if(e.hasStroke){ setDraw(pdf, e.stroke, gray); pdf.setLineWidth(Math.max(0.05,e.sw)); }
+    var st = e.hasFill && e.hasStroke ? 'FD' : (e.hasFill ? 'F' : (e.hasStroke ? 'S' : null));
+    if(!st) return;
+    if(e.radius>0) pdf.roundedRect(x,y,e.w,e.h,e.radius,e.radius,st);
+    else pdf.rect(x,y,e.w,e.h,st);
+  }
+}
+
+function loadImg(src){
+  return new Promise(function(res,rej){
+    var im = new Image();
+    im.onload = function(){ res(im); };
+    im.onerror = function(){ rej(new Error('image')); };
+    im.src = src;
+  });
+}
+async function renderImage(e, gray){
+  var im = await loadImg(e.src);
+  var dx=0, dy=0, dw=e.w, dh=e.h, sx=0, sy=0, sw=im.width, sh=im.height;
+  var boxA = e.w/e.h, imA = im.width/im.height;
+  if(e.fit==='cover'){
+    if(imA > boxA){ sw = im.height*boxA; sx = (im.width-sw)/2; }
+    else { sh = im.width/boxA; sy = (im.height-sh)/2; }
+  } else if(e.fit==='contain'){
+    if(imA > boxA){ dh = e.w/imA; dy = (e.h-dh)/2; }
+    else { dw = e.h*imA; dx = (e.w-dw)/2; }
+  }
+  var px = Math.min(2400, Math.max(300, Math.round(dw/25.4*300)));
+  var cv = document.createElement('canvas');
+  cv.width = px; cv.height = Math.max(1, Math.round(px*dh/dw));
+  var cx = cv.getContext('2d');
+  if(e.radius>0){
+    var rr = Math.min(e.radius/dw*cv.width, cv.width/2, cv.height/2);
+    cx.beginPath();
+    cx.moveTo(rr,0); cx.lineTo(cv.width-rr,0); cx.quadraticCurveTo(cv.width,0,cv.width,rr);
+    cx.lineTo(cv.width,cv.height-rr); cx.quadraticCurveTo(cv.width,cv.height,cv.width-rr,cv.height);
+    cx.lineTo(rr,cv.height); cx.quadraticCurveTo(0,cv.height,0,cv.height-rr);
+    cx.lineTo(0,rr); cx.quadraticCurveTo(0,0,rr,0);
+    cx.closePath(); cx.clip();
+  }
+  if(e.gray || gray) cx.filter = 'grayscale(1)';
+  cx.drawImage(im, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+  var usePng = e.radius>0 || /^data:image\/png/.test(e.src);
+  return {data: cv.toDataURL(usePng?'image/png':'image/jpeg', 0.92),
+          fmt: usePng?'PNG':'JPEG', dx:dx, dy:dy, w:dw, h:dh};
+}
+
+function drawMarks(pdf, ox, oy, mode, gray, rot){
+  var c = S.doc.card;
+  if(mode==='none') return;
+  var w = rot===90 ? c.h : c.w, hh = rot===90 ? c.w : c.h;   /* footprint on the page */
+  setDraw(pdf, gray?'#777777':'#999999', gray);
+  if(mode==='outline'){
+    pdf.setLineWidth(0.08);
+    if(c.r>0) pdf.roundedRect(ox,oy,w,hh,c.r,c.r,'S');
+    else pdf.rect(ox,oy,w,hh,'S');
+    return;
+  }
+  pdf.setLineWidth(0.12);
+  var g = 1.2, L = 3.2;
+  [[ox,oy,-1,-1],[ox+w,oy,1,-1],[ox,oy+hh,-1,1],[ox+w,oy+hh,1,1]].forEach(function(p){
+    pdf.line(p[0]+p[2]*g, p[1], p[0]+p[2]*(g+L), p[1]);
+    pdf.line(p[0], p[1]+p[3]*g, p[0], p[1]+p[3]*(g+L));
+  });
+}
+
+/* ============================ print sheet ============================ */
+$('#btnPrint').onclick = function(){ printPlan(planPages(), false); };
+$('#btnAlign').onclick = function(){ printPlan(planPages(), true); };
+
+function pageStyle(pw, ph){
+  var st = document.getElementById('pagesize') || h('style',{id:'pagesize'});
+  st.textContent = '@page{size:'+pw+'mm '+ph+'mm;margin:0}';
+  document.head.appendChild(st);
+}
+
+/* Renders a plan to the hidden print sheet. When testOnly is true it prints
+   just the label edges and empty card slots, for checking registration. */
+function printPlan(P, testOnly){
+  var c = S.doc.card, marks = $('#oMarks').value;
+  var rows = $('#oMerge').checked ? csvRows() : [];
+  var outline = P.mode==='label' && ($('#oOutline').checked || testOnly);
+  var sheet = $('#sheet');
+  sheet.innerHTML = '';
+  pageStyle(P.pw, P.ph);
+
+  if(!P.pages.length || !P.pages[0].items.length){
+    status('Nothing to print — check the label selection or the card size');
+    return;
+  }
+  var pages = testOnly ? P.pages.slice(0,1) : P.pages;
+
+  pages.forEach(function(page){
+    var pg = h('div',{class:'page'});
+    pg.style.cssText = 'width:'+P.pw+'mm;height:'+P.ph+'mm;position:relative;background:#fff';
+    if(outline) labelEdges(pg, P.L, testOnly);
+
+    page.items.forEach(function(it){
+      var fw = it.rot===90 ? c.h : c.w, fh = it.rot===90 ? c.w : c.h;
+      if(testOnly){
+        var slot = h('div');
+        slot.style.cssText = 'position:absolute;box-sizing:border-box;border:0.2mm dashed #d33;'+
+          'left:'+it.x+'mm;top:'+it.y+'mm;width:'+fw+'mm;height:'+fh+'mm;border-radius:'+c.r+'mm';
+        pg.appendChild(slot);
+      } else {
+        mergeRow = rows.length ? rows[it.idx % rows.length] : null;
+        var node = buildCard(it.side, MM, false);
+        node.style.position = 'absolute';
+        node.style.top = it.y+'mm';
+        if(it.rot===90){
+          node.style.left = (it.x + c.h)+'mm';
+          node.style.transformOrigin = '0 0';
+          node.style.transform = 'rotate(90deg)';
+        } else {
+          node.style.left = it.x+'mm';
+        }
+        if(marks==='outline') node.style.boxShadow = '0 0 0 0.1mm #999';
+        pg.appendChild(node);
+        if(marks==='crop') addPrintMarks(pg, it.x, it.y, fw, fh);
+      }
+    });
+    sheet.appendChild(pg);
+  });
+
+  mergeRow = null;
+  status(testOnly ? 'Alignment test sent — print on plain paper at 100%'
+                  : 'Sent to print — set scale to 100% and margins to none');
+  setTimeout(function(){ window.print(); }, 60);
+}
+
+function labelEdges(pg, L, bold){
+  if(!L) return;
+  for(var r=0;r<L.rows;r++) for(var c=0;c<L.cols;c++){
+    var d = h('div');
+    d.style.cssText = 'position:absolute;box-sizing:border-box;border:0.2mm solid '+(bold?'#333':'#bbb')+';'+
+      'left:'+(L.mx + c*L.px)+'mm;top:'+(L.my + r*L.py)+'mm;width:'+L.lw+'mm;height:'+L.lh+'mm';
+    pg.appendChild(d);
+  }
+}
+
+function addPrintMarks(pg, mx, my, fw, fh){
+  var c = S.doc.card, g = 1.2, L = 3.2;
+  if(fw==null) fw = c.w;
+  if(fh==null) fh = c.h;
+  [[mx,my,-1,-1],[mx+fw,my,1,-1],[mx,my+fh,-1,1],[mx+fw,my+fh,1,1]].forEach(function(p){
+    var a = h('div'), b = h('div');
+    a.style.cssText = 'position:absolute;background:#999;height:0.12mm;width:'+L+'mm;top:'+p[1]+'mm;left:'+(p[2]<0?(p[0]-g-L):(p[0]+g))+'mm';
+    b.style.cssText = 'position:absolute;background:#999;width:0.12mm;height:'+L+'mm;left:'+p[0]+'mm;top:'+(p[3]<0?(p[1]-g-L):(p[1]+g))+'mm';
+    pg.appendChild(a); pg.appendChild(b);
+  });
+}
+
+/* ============================ starter template ============================ */
+function starter(){
+  var f = S.doc.front.els;
+  var band = mk('rect'); band.x=0; band.y=0; band.w=85.6; band.h=11; band.fill='#12303c'; band.radius=0;
+  f.push(band);
+  var t1 = mk('text');
+  t1.x=4; t1.y=2.6; t1.w=60; t1.h=6; t1.text='CABOOLTURE HOSPITAL'; t1.size=9; t1.bold=true; t1.color='#ffffff';
+  f.push(t1);
+  var t2 = mk('text');
+  t2.x=4; t2.y=14; t2.w=52; t2.h=7; t2.text='Dr Evan Pennell'; t2.size=13; t2.bold=true; t2.color='#12303c';
+  f.push(t2);
+  var t3 = mk('text');
+  t3.x=4; t3.y=20.5; t3.w=52; t3.h=5; t3.text='Intern · Emergency Department'; t3.size=8; t3.color='#4a5b68';
+  f.push(t3);
+  var tb = mk('table');
+  tb.x=4; tb.y=27; tb.w=52; tb.h=16;
+  tb.rows=[['Field','Detail'],['AHPRA','MED00000000'],['Unit','EAC / Short Stay'],['Pager','—']];
+  tb.size=6.5; tb.colW=[18.7,33.3]; tb.rowH=[3.4,4.2,4.2,4.2];
+  f.push(tb);
+  var im = mk('image'); im.x=60; im.y=14; im.w=21; im.h=27; im.radius=1.5;
+  f.push(im);
+  var rule = mk('line'); rule.x=4; rule.y=46; rule.w=77.6; rule.h=0.3; rule.fill='#c3cdd5';
+  f.push(rule);
+  var t4 = mk('text');
+  t4.x=4; t4.y=47.6; t4.w=77.6; t4.h=4; t4.text='If found, return to Metro North Health'; t4.size=5.5; t4.color='#8494a1';
+  f.push(t4);
+
+  var b = S.doc.back.els;
+  var bt = mk('text');
+  bt.x=4; bt.y=4; bt.w=77.6; bt.h=5; bt.text='EMERGENCY CONTACTS'; bt.size=8; bt.bold=true; bt.color='#12303c';
+  b.push(bt);
+  var btb = mk('table');
+  btb.x=4; btb.y=10.5; btb.w=77.6; btb.h=30;
+  btb.rows=[['Call','Number'],['Switchboard','5433 8888'],['MET / Code Blue','2222'],['Path lab','ext 4110'],['Radiology','ext 4230']];
+  btb.size=7; btb.colW=[42.7,34.9]; btb.rowH=[5,6.25,6.25,6.25,6.25];
+  b.push(btb);
+}
+
+/* ============================ boot ============================ */
+starter();
+drawAll();
+fit();
+restore();
+restoreRails();
+applyRails();
+LKEYS.forEach(function(k){ $('#L_'+k).value = LABELS[0][k]; });
+drawPicker();
+updateFitNote();
+$('#zoomv').textContent = Math.round(S.zoom*100)+'%';
+window.addEventListener('resize', function(){ if(window.innerWidth>1080) fit(); });
+if(typeof qrcode === 'undefined'){
+  setTimeout(function(){
+    if(typeof qrcode === 'undefined') status('QR codes unavailable offline — everything else works');
+  }, 1500);
+}
+})();
+</script>
+</body>
+</html>
